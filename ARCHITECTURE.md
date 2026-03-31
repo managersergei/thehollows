@@ -401,6 +401,23 @@ SQLite используется для хранения **статичных д�
 
 - **sql.js** — порт SQLite на JavaScript (работает в браузере)
 - **Паттерн Repository** — абстракция над SQL запросами
+- **npm** — управление зависимостями
+
+### Установка
+
+```bash
+npm install sql.js
+```
+
+sql.js загружается как ESM модуль через динамический импорт:
+```javascript
+const initSqlJs = (await import('sql.js')).default;
+const SQL = await initSqlJs({
+  locateFile: file => `/node_modules/sql.js/dist/${file}`
+});
+```
+
+WASM файлы автоматически загружаются из `node_modules/sql.js/dist/`.
 
 ### Структура таблиц
 
