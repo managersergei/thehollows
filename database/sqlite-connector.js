@@ -17,13 +17,11 @@ export async function initDatabase(schemaSql) {
   log.info('database', 'Инициализация SQLite...');
 
   try {
-    // Загрузить sql.js через динамический импорт (ESM)
-    const initSqlJs = (await import('./lib/sql.js/sql-wasm.js')).default;
+    // Чистый ESM импорт sql.js (Vite автоматически резолвит из node_modules)
+    const initSqlJs = (await import('sql.js')).default;
     
-    // Инициализировать sql.js с указанием расположения WASM файла
-    SQL = await initSqlJs({
-      locateFile: file => `./lib/sql.js/${file}`
-    });
+    // Инициализировать sql.js
+    SQL = await initSqlJs();
 
     // Создать in-memory базу данных
     db = new SQL.Database();
