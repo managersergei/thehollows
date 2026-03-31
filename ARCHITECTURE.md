@@ -720,3 +720,65 @@ Vite автоматически:
 - Резолвит npm зависимости (idb, etc.)
 - Обрабатывает ES модули
 - Запускает dev сервер с HMR
+
+---
+
+## Структура юнита в gameState
+
+Юнит — это объект в массиве `gameState.units`. Создаётся через `core/unit-factory.js`.
+
+```javascript
+{
+  id: 'unit_001',           // уникальный ID
+  class: 'worker',           // UNIT_CLASS
+  sex: 'male',               // UNIT_SEX
+  age: 'adult',              // UNIT_AGE
+  status: 'idle',            // UNIT_STATUS
+  task: null,                // текущая задача
+  
+  hp: 100,                   // текущее здоровье
+  maxHp: 100,                // максимальное здоровье
+  buildingId: null,          // ID здания (если работает внутри)
+  
+  ageTicks: 0,               // счётчик тиков для старения
+  training: null,            // { targetClass, ticksLeft, status }
+  
+  gathering: {
+    spotId: null,            // ID точки ресурсов
+    rate: 1.0,               // скорость добычи
+  },
+  
+  x: 10,                     // координата на карте (tile)
+  y: 10,                     // координата на карте (tile)
+}
+```
+
+### Позиционирование юнитов
+
+При создании юнит получает случайные координаты рядом с центром карты:
+- Функция `getRandomPositionNearCenter()` в `core/unit-factory.js`
+- Использует `config.map.centerX/Y` из `data/map.json`
+- Offset расчитывается на основе `visibleRadius`
+
+### Рендеринг юнитов на карте
+
+`ui/map/renderer.js`:
+1. Загружает спрайт `assets/images/units/villager.png`
+2. После отрисовки тайлов — отрисовывает юнитов
+3. Юниты сортируются по `(x + y)` для изометрической глубины
+4. Мёртвые юниты (`UNIT_STATUS.DEAD`) не рисуются
+
+```javascript
+// ui/map/renderer.js
+function renderUnits(mapOffsetX, mapOffsetY, config) {
+  // Сортировка для изометрического порядка
+  const sortedUnits = [...gameState.units].sort((a, b) => {
+    return (a.x + a.y) - (b.x + b.y);
+  });
+  
+  for (const unit of sortedUnits) {
+    if (unit.status === UNIT_STATUS.DEAD) continue;
+    // ... отрисовка спрайта
+  }
+}
+```

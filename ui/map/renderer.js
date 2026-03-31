@@ -5,10 +5,12 @@
 import { tileToScreen, getTileConfig, isTileVisible, isTileInFog } from '../../core/tile-map.js';
 import { log } from '../../utils/logger.js';
 import { gameState } from '../../core/state.js';
+import { UNIT_STATUS } from '../../utils/constants.js';
 
 let canvas = null;
 let ctx = null;
 let tileImage = null;
+let unitImage = null;
 let isInitialized = false;
 
 /**
@@ -51,6 +53,22 @@ export async function initMapRenderer(canvasId, mapConfig) {
     log.error('map-renderer', `Ошибка загрузки тайла: ${err.message}`);
     // Продолжаем без изображения — будем рисовать цветные квадраты
     tileImage = null;
+  }
+
+  // Загрузить спрайт юнита
+  try {
+    unitImage = new Image();
+    unitImage.src = 'assets/images/units/villager.png';
+    
+    await new Promise((resolve, reject) => {
+      unitImage.onload = resolve;
+      unitImage.onerror = () => reject(new Error('Не удалось загрузить спрайт юнита'));
+    });
+    
+    log.info('map-renderer', 'Спрайт юнита загружен');
+  } catch (err) {
+    log.warn('map-renderer', `Спрайт юнита не загружен: ${err.message}`);
+    unitImage = null;
   }
 
   isInitialized = true;
@@ -131,6 +149,50 @@ export function renderMap(tiles) {
       ctx.globalAlpha = config.fog.fogAlpha || 0.85;
       ctx.fillRect(drawX, drawY, config.tile.width, config.tile.height);
       ctx.globalAlpha = 1.0;
+    }
+  }
+
+  // Отрисовка юнитов
+  renderUnits(mapOffsetX, mapOffsetY, config);
+}
+
+/**
+ * Отрисовка юнитов на карте
+ * @param {number} mapOffsetX — смещение карты по X
+ * @param {number} mapOffsetY — смещение карты по Y
+ * @param {Object} config — конфигурация карты
+ */
+function renderUnits(mapOffsetX, mapOffsetY, config) {
+  const units = gameState.units;
+  if (!units || units.length === 0) return;
+
+  // Сортируем юнитов по глубине (изометрический порядок)
+  const sortedUnits = [...units].sort((a, b) => {
+    return (a.x + a.y) - (b.x + b.y);
+  });
+
+  // Отрисовываем живых юнитов
+  for (const unit of sortedUnits) {
+    // Пропускаем мёртвых юнитов
+    if (unit.status === UNIT_STATUS.DEAD) continue;
+
+    // Пропускаем юнитов без координат (на всякий случай)
+    if (unit.x === undefined || unit.y === undefined) continue;
+
+    const { screenX, screenY } = tileToScreen(unit.x, unit.y);
+    
+    const drawX = screenX + mapOffsetX;
+    const drawY = screenY + mapOffsetY;
+
+    // Рисуем юнита
+    if (unitImage) {
+      ctx.drawImage(unitImage, drawX, drawY);
+    } else {
+      // Fallback: цветной круг если нет спрайта
+      ctx.fillStyle = '#e74c3c';
+      ctx.beginPath();
+      ctx.arc(drawX + 16, drawY + 16, 8, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 }

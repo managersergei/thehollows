@@ -5,6 +5,7 @@
 // Характеристики читаются из data/units-data.json.
 
 import { UNIT_STATUS, UNIT_AGE } from '../utils/constants.js';
+import { getTileConfig } from './tile-map.js';
 
 // Кэш конфига характеристик юнитов
 let _unitsData = null;
@@ -36,10 +37,28 @@ export function getClassStats(unitClass) {
   };
 }
 
+// Получить случайную позицию рядом с центром карты
+function getRandomPositionNearCenter() {
+  const config = getTileConfig();
+  if (!config || !config.map) {
+    // Fallback: центр видимой области если карта ещё не инициализирована
+    return { x: 10, y: 10 };
+  }
+  
+  const { centerX, centerY, visibleRadius } = config.map;
+  const offset = Math.min(2, Math.max(1, Math.floor(visibleRadius / 5)));
+  
+  return {
+    x: centerX + Math.floor(Math.random() * (offset * 2 + 1)) - offset,
+    y: centerY + Math.floor(Math.random() * (offset * 2 + 1)) - offset,
+  };
+}
+
 // Создаёт нового юнита с заданными параметрами
 export function createUnit(state, unitClass, unitSex, age = UNIT_AGE.ADULT) {
   const stats = getClassStats(unitClass);
   const maxHpMultiplier = _unitsData?.defaults?.maxHpMultiplier || 1.0;
+  const { x, y } = getRandomPositionNearCenter();
 
   return {
     id:         generateUnitId(state),
@@ -57,5 +76,7 @@ export function createUnit(state, unitClass, unitSex, age = UNIT_AGE.ADULT) {
       spotId: null,
       rate:   stats.gatheringRate,
     },
+    x,  // Позиция на карте (tile координаты)
+    y,
   };
 }
