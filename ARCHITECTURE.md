@@ -228,13 +228,99 @@ const unit = createUnit(state, UNIT_CLASS.WORKER, UNIT_SEX.MALE, UNIT_AGE.ADULT)
 
 ---
 
+## Структура JSON файлов
+
+### Правило: Валидатор всегда соответствует JSON
+
+При создании нового JSON файла нужно:
+1. Описать структуру в этом разделе
+2. Создать валидатор в `core/validator.js`
+3. Структура в валидаторе должна ТОЧНО соответствовать JSON
+
+---
+
+### data/config.json — Глобальные настройки
+
+```json
+{
+  "tick_rate_ms": 1000,
+  "speed_multipliers": [1, 2, 4],
+  "start": {
+    "units": 5,
+    "food": 20,
+    "water": 20,
+    "wood": 15,
+    "ore": 0,
+    "coal": 0,
+    "happiness": 70
+  },
+  "storage_defaults": { ... },
+  "aging": { ... },
+  "gathering": { ... },
+  "happiness": { ... },
+  "population": { ... },
+  "waves": { ... },
+  "leader": { ... },
+  "auto_save_ticks": 300
+}
+```
+
+Валидация: `validateConfig()` в `core/validator.js`
+
+---
+
+### data/units-data.json — Характеристики юнитов
+
+```json
+{
+  "classes": {
+    "worker":   { "hp": 100, "gatheringRate": 1.0 },
+    "soldier":  { "hp": 120, "gatheringRate": 0.8 },
+    "engineer": { "hp": 80,  "gatheringRate": 0.5 },
+    "hunter":   { "hp": 100, "gatheringRate": 1.3 },
+    "farmer":   { "hp": 100, "gatheringRate": 0.7 }
+  },
+  "defaults": {
+    "maxHpMultiplier": 1.0
+  }
+}
+```
+
+Валидация: `validateUnitsData()` в `core/validator.js`
+
+---
+
+### data/resource-spots.json — Точки ресурсов
+
+```json
+{
+  "spots": [
+    {
+      "id": "forest_north",
+      "type": "wood",
+      "name": "Лес к северу",
+      "totalAmount": 500,
+      "baseRate": 1,
+      "available": true,
+      "requiresTech": null
+    }
+  ]
+}
+```
+
+Валидация: частично в `systems/resources.js` при инициализации
+
+---
+
 ## Как добавлять новые системы
 
 1. Создать `systems/новая-система.js`
 2. Создать `data/новая-система.json` (если нужны параметры)
-3. Добавить вызов в `core/loop.js` в правильном месте по порядку
-4. Импортировать только `gameState`, `constants`, `utils`
-5. Обновить этот документ
+3. Описать структуру JSON в секции "Структура JSON файлов"
+4. Создать валидатор в `core/validator.js`
+5. Добавить вызов в `core/loop.js` в правильном месте по порядку
+6. Импортировать только `gameState`, `constants`, `utils`
+7. Обновить этот документ
 
 ---
 
