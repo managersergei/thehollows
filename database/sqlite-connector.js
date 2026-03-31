@@ -16,25 +16,30 @@ export async function initDatabase(schemaSql) {
 
   log.info('database', 'Инициализация SQLite...');
 
-  // Динамический импорт sql.js (ESM совместимый)
-  const initSqlJs = (await import('sql.js')).default;
-  
-  // Инициализировать sql.js с указанием расположения WASM файла
-  SQL = await initSqlJs({
-    locateFile: file => `/node_modules/sql.js/dist/${file}`
-  });
+  try {
+    // Загрузить sql.js через динамический импорт (ESM)
+    const initSqlJs = (await import('./lib/sql.js/sql-wasm.js')).default;
+    
+    // Инициализировать sql.js с указанием расположения WASM файла
+    SQL = await initSqlJs({
+      locateFile: file => `./lib/sql.js/${file}`
+    });
 
-  // Создать in-memory базу данных
-  db = new SQL.Database();
-  log.info('database', 'SQLite in-memory база данных создана');
+    // Создать in-memory базу данных
+    db = new SQL.Database();
+    log.info('database', 'SQLite in-memory база данных создана');
 
-  // Применить схему
-  if (schemaSql) {
-    db.run(schemaSql);
-    log.info('database', 'Схема базы данных применена');
+    // Применить схему
+    if (schemaSql) {
+      db.run(schemaSql);
+      log.info('database', 'Схема базы данных применена');
+    }
+
+    return db;
+  } catch (err) {
+    log.error('database', `Ошибка инициализации SQLite: ${err.message}`);
+    throw err;
   }
-
-  return db;
 }
 
 /**
