@@ -1,8 +1,4 @@
-// database/sqlite-connector.js
-// Подключение к SQLite через sql.js (in-memory база данных).
-// Инициализируется один раз при старте игры.
-
-import initSqlJs from 'https://cdn.jsdelivr.net/npm/sql.js@1.10.2/dist/sql-wasm.js';
+import initSqlJs from 'https://sql.js.org/dist/sql-wasm.js';
 import { log } from '../utils/logger.js';
 
 let db = null;
@@ -17,9 +13,9 @@ export async function initDatabase(schemaSql) {
 
   log.info('database', 'Инициализация SQLite...');
 
-  // Инициализировать sql.js
+  // Инициализировать sql.js из CDN с правильным ESM экспортом
   SQL = await initSqlJs({
-    locateFile: file => `https://cdn.jsdelivr.net/npm/sql.js@1.10.2/dist/${file}`
+    locateFile: file => `https://sql.js.org/dist/${file}`
   });
 
   // Создать in-memory базу данных
