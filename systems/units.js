@@ -8,11 +8,6 @@ import { gameEvents } from '../events/game-events.js';
 import { log } from '../utils/logger.js';
 import { randomBetween, chance } from '../utils/math.js';
 
-// Подписаться на события спавна
-gameEvents.on(GAME_EVENT.UNIT_BORN, ({ unitClass }) => {
-  spawnUnit(unitClass);
-});
-
 // Генерирует уникальный ID для юнита из state
 function generateUnitId() {
   gameState.nextUnitId++;

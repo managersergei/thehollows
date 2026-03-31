@@ -10,6 +10,7 @@
 import { log } from '../utils/logger.js';
 import { gameEvents } from './game-events.js';
 import { GAME_EVENT } from '../utils/constants.js';
+import { spawnUnit } from '../systems/units.js';
 
 let _scripts     = [];   // загружается из data/events.json
 let _gameState   = null; // передаётся при каждом тике
@@ -81,8 +82,8 @@ function _executeAction(script) {
     // Добавить юнита: { type: 'spawn_unit', unitClass: 'engineer' }
     case 'spawn_unit':
       _gameState.dirty = true;
-      // Через gameEvents — units.js подписан на UNIT_BORN
-      gameEvents.emit(GAME_EVENT.UNIT_BORN, { unitClass: action.unitClass });
+      // Вызываем spawnUnit напрямую (не через events чтобы избежать цикла)
+      spawnUnit(action.unitClass);
       log.info('scripts', `Запрошен спавн юнита: ${action.unitClass}`);
       break;
 
