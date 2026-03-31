@@ -3,6 +3,18 @@ import { log } from '../utils/logger.js';
 let db = null;
 let SQL = null;
 
+// Загрузить sql.js через fetch + Function (обход ESM/CJS проблемы)
+async function loadSqlJs() {
+  const response = await fetch('./lib/sql.js/sql-wasm.js');
+  const code = await response.text();
+  const f = new Function('exports', code);
+  const exports = {};
+  f(exports);
+  return exports.Module({
+    locateFile: file => `./lib/sql.js/${file}`
+  });
+}
+
 // Инициализировать базу данных (вызывается из main.js)
 export async function initDatabase(schemaSql) {
   if (db) {
@@ -12,13 +24,8 @@ export async function initDatabase(schemaSql) {
 
   log.info('database', 'Инициализация SQLite...');
 
-  // Динамический импорт sql.js (ESM модуль с именованным экспортом)
-  const { initSqlJs } = await import('../lib/sql.js/sql-wasm.js');
-
-  // Инициализировать sql.js из локальной папки
-  SQL = await initSqlJs({
-    locateFile: file => `./lib/sql.js/${file}`
-  });
+  // Загрузить sql.js через fetch (хак для ESM)
+  SQL = await loadSqlJs();
 
   // Создать in-memory базу данных
   db = new SQL.Database();
