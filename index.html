@@ -17,16 +17,40 @@
     }
     #game-container {
       width: 100%;
-      max-width: 1200px;
+      max-width: 1400px;
       padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    #game-layout {
+      display: flex;
+      gap: 20px;
+    }
+    #map-container {
+      flex: 1;
+      background: #0a0a0a;
+      border: 1px solid #444;
+      min-height: 500px;
+      position: relative;
+    }
+    #map-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #sidebar {
+      width: 300px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
     }
     #hud {
       background: #252525;
       border: 1px solid #444;
       padding: 15px;
-      margin-bottom: 20px;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      grid-template-columns: repeat(2, 1fr);
       gap: 10px;
     }
     .stat {
@@ -51,7 +75,6 @@
     .log-error { color: #f66; }
     .log-debug { color: #888; }
     #controls {
-      margin: 20px 0;
       display: flex;
       gap: 10px;
     }
@@ -81,53 +104,61 @@
   <div id="game-container">
     <h1 style="margin-bottom: 20px;">The Hollows</h1>
     
-    <div id="hud">
-      <div class="stat">
-        <span class="stat-label">День</span>
-        <span class="stat-value" id="day">0</span>
+    <div id="game-layout">
+      <div id="map-container">
+        <canvas id="map-canvas"></canvas>
       </div>
-      <div class="stat">
-        <span class="stat-label">Время</span>
-        <span class="stat-value" id="time">06:00</span>
-      </div>
-      <div class="stat">
-        <span class="stat-label">Еда</span>
-        <span class="stat-value" id="food">0</span>
-      </div>
-      <div class="stat">
-        <span class="stat-label">Вода</span>
-        <span class="stat-value" id="water">0</span>
-      </div>
-      <div class="stat">
-        <span class="stat-label">Дерево</span>
-        <span class="stat-value" id="wood">0</span>
-      </div>
-      <div class="stat">
-        <span class="stat-label">Руда</span>
-        <span class="stat-value" id="ore">0</span>
-      </div>
-      <div class="stat">
-        <span class="stat-label">Счастье</span>
-        <span class="stat-value" id="happiness">0</span>
-      </div>
-      <div class="stat">
-        <span class="stat-label">Юниты</span>
-        <span class="stat-value" id="units">0</span>
-      </div>
-      <div class="stat">
-        <span class="stat-label">Скорость</span>
-        <span class="stat-value" id="speed">1x</span>
+      
+      <div id="sidebar">
+        <div id="hud">
+          <div class="stat">
+            <span class="stat-label">День</span>
+            <span class="stat-value" id="day">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Время</span>
+            <span class="stat-value" id="time">06:00</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Еда</span>
+            <span class="stat-value" id="food">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Вода</span>
+            <span class="stat-value" id="water">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Дерево</span>
+            <span class="stat-value" id="wood">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Руда</span>
+            <span class="stat-value" id="ore">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Счастье</span>
+            <span class="stat-value" id="happiness">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Юниты</span>
+            <span class="stat-value" id="units">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Скорость</span>
+            <span class="stat-value" id="speed">1x</span>
+          </div>
+        </div>
+
+        <div id="controls">
+          <button id="btn-pause">Пауза (Space)</button>
+          <button id="btn-speed">Скорость (S)</button>
+          <button id="btn-save">Сохранить</button>
+          <button id="btn-load">Загрузить</button>
+        </div>
+
+        <div id="log"></div>
       </div>
     </div>
-
-    <div id="controls">
-      <button id="btn-pause">Пауза (Space)</button>
-      <button id="btn-speed">Скорость (S)</button>
-      <button id="btn-save">Сохранить</button>
-      <button id="btn-load">Загрузить</button>
-    </div>
-
-    <div id="log"></div>
   </div>
 
   <div id="message"></div>

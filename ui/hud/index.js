@@ -7,6 +7,7 @@ import { updateResourcesPanel }  from './resources-panel.js';
 import { updateHappinessPanel }  from './happiness-panel.js';
 import { updateUnitsPanel }     from './units-panel.js';
 import { updateSpeedPanel }     from './speed-panel.js';
+import { renderMap }             from '../map/index.js';
 
 // Кэш DOM-элементов — получаем один раз при инициализации
 const elements = {};
@@ -38,6 +39,11 @@ export function updateHUD(state, speed = 1) {
   updateHappinessPanel(state, elements);
   updateUnitsPanel(state, elements);
   updateSpeedPanel(speed, elements);
+
+  // Обновить карту (если есть тайлы)
+  if (state.tiles && state.tiles.length > 0) {
+    renderMap(state.tiles);
+  }
 }
 
 // Экспорт по умолчанию — функция обновления

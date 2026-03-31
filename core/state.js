@@ -48,6 +48,20 @@ export function createInitialState(config) {
     // Очередь строительства: [{ type, position, ticksLeft, buildersIds[] }]
     buildQueue: [],
 
+    // ── Карта (тайлы) ────────────────────────────────────
+    // Генерируется при инициализации в initMap()
+    tiles: [],
+
+    // Параметры карты (загружаются из data/map.json)
+    mapConfig: null,
+
+    // ── Камера ────────────────────────────────────────────
+    // Смещение камеры для навигации по карте стрелками
+    camera: {
+      offsetX: 0,
+      offsetY: 0,
+    },
+
     // ── Население ────────────────────────────────────────
     // Пары: [{ id, maleId, femaleId, buildingId, ticksTogether, birthChance }]
     pairs: [],

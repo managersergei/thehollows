@@ -1,0 +1,19 @@
+{
+  "tile": {
+    "width": 128,
+    "height": 64,
+    "asset": "assets/images/tile/ground.png"
+  },
+  "map": {
+    "visibleRadius": 30,
+    "fogRadius": 30,
+    "totalSize": 90,
+    "centerX": 45,
+    "centerY": 45
+  },
+  "fog": {
+    "visibleAlpha": 1.0,
+    "fogAlpha": 0.85,
+    "color": "#1a1a1a"
+  }
+}

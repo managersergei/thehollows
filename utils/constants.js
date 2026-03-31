@@ -107,6 +107,7 @@ export const ACTION = {
   START_RESEARCH:   'start_research',
   SEND_LEADER:      'send_leader',
   ASSIGN_HOUSING:   'assign_housing',
+  PAN_CAMERA:       'pan_camera',
 };
 
 export const LOG_LEVEL = {

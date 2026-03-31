@@ -13,6 +13,10 @@ import { spawnStartingUnits } from './systems/units.js';
 import { initResourceSpots, setGatheringConfig } from './systems/resources.js';
 import { setUnitsData } from './core/unit-factory.js';
 import { updateHUD } from './ui/hud/index.js';
+import { initMapRenderer, renderMap, resizeMapCanvas } from './ui/map/index.js';
+
+import { initTileMap, generateTiles } from './core/tile-map.js';
+import { initCamera, handleArrowKey } from './core/camera.js';
 
 import { initDatabase } from './database/db-connector.js';
 import { seedDatabase } from './database/seed.js';
@@ -107,6 +111,41 @@ async function main() {
       loadScripts(jsonData.events || []);
     }
 
+    // ── Инициализация карты ───────────────────────────────
+    // Загрузить конфиг карты
+    let mapConfig = null;
+    try {
+      const mapData = await loadJSON('./data/map.json');
+      mapConfig = mapData;
+      
+      // Инициализировать tile-map утилиты
+      initTileMap(mapConfig);
+      
+      // Сохранить конфиг в gameState
+      gameState.mapConfig = mapConfig;
+      
+      // Сгенерировать тайлы
+      gameState.tiles = generateTiles();
+      log.info('main', `Сгенерировано ${gameState.tiles.length} тайлов`);
+      
+      // Инициализировать рендерер карты
+      const mapInitialized = await initMapRenderer('map-canvas', mapConfig);
+      if (mapInitialized) {
+        log.info('main', 'Рендерер карты инициализирован');
+        
+        // Установить размер canvas
+        const container = document.getElementById('map-container');
+        if (container) {
+          resizeMapCanvas(container.clientWidth, container.clientHeight);
+        }
+        
+        // Первоначальная отрисовка карты
+        renderMap(gameState.tiles);
+      }
+    } catch (err) {
+      log.error('main', `Ошибка инициализации карты: ${err.message}`);
+    }
+
     // Первоначальное обновление HUD
     updateHUD(gameState, 1);
 
@@ -120,10 +159,19 @@ async function main() {
       log.info('main', 'Dev mode: window.__game доступен в консоли');
     }
 
+    // Инициализировать камеру
+    initCamera();
+
     // Горячие клавиши
     document.addEventListener('keydown', (e) => {
       if (e.code === 'Space') { e.preventDefault(); loop.togglePause(); }
       if (e.code === 'KeyS')  loop.cycleSpeed();
+
+      // Навигация по карте стрелками
+      if (e.code === 'ArrowUp')    { e.preventDefault(); handleArrowKey('up'); }
+      if (e.code === 'ArrowDown')  { e.preventDefault(); handleArrowKey('down'); }
+      if (e.code === 'ArrowLeft')  { e.preventDefault(); handleArrowKey('left'); }
+      if (e.code === 'ArrowRight') { e.preventDefault(); handleArrowKey('right'); }
     });
 
   } catch (err) {
