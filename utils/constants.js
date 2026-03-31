@@ -84,6 +84,8 @@ export const GAME_EVENT = {
   UNIT_DIED:          'unit_died',
   UNIT_BORN:          'unit_born',
   UNIT_AGED:          'unit_aged',
+  UNIT_TRAINING_START:'unit_training_start',
+  UNIT_TRAINING_COMPLETE: 'unit_training_complete',
   BUILDING_COMPLETE:  'building_complete',
   BUILDING_STARTED:   'building_started',
   WAVE_START:         'wave_start',
@@ -95,6 +97,24 @@ export const GAME_EVENT = {
   LEADER_DEPARTED:    'leader_departed',
   LEADER_RETURNED:    'leader_returned',
   GAME_OVER:          'game_over',
+};
+
+// Статус обучения юнита
+export const TRAINING_STATUS = {
+  NONE:       'none',       // Не обучается
+  EN_ROUTE:   'en_route',   // Идёт в центр карьеры
+  TRAINING:   'training',   // Обучается
+  COMPLETE:   'complete',   // Обучение завершено
+};
+
+// Типы добычи (какой ресурс может добывать класс)
+export const GATHERING_TYPE = {
+  WOOD:      'wood',      // Дерево
+  ORE:       'ore',       // Руда
+  COAL:      'coal',      // Уголь
+  WATER:     'water',     // Вода
+  FOOD_HUNT: 'food_hunt', // Еда через охоту/рыбалку
+  FOOD_GATHER: 'food_gather', // Еда через собирательство
 };
 
 export const ACTION = {

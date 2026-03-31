@@ -9,7 +9,7 @@ import { setLevel } from './utils/logger.js';
 import { log } from './utils/logger.js';
 
 import { loadScripts } from './events/scripts.js';
-import { spawnStartingUnits } from './systems/units.js';
+import { spawnStartingUnits, setAgingConfig } from './systems/units.js';
 import { initResourceSpots, setGatheringConfig } from './systems/resources.js';
 import { setUnitsData } from './core/unit-factory.js';
 import { updateHUD } from './ui/hud/index.js';
@@ -103,6 +103,9 @@ async function main() {
     
     // Инициализация конфига gathering (ДО скриптов!)
     setGatheringConfig(data.config);
+    
+    // Инициализация конфига старения
+    setAgingConfig(data.config.aging || {});
 
     // Загрузить нарративные скрипты (ПОСЛЕ инициализации ресурсов!)
     if (data.events && data.events.length > 0) {

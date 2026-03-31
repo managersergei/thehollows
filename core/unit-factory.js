@@ -20,13 +20,20 @@ export function generateUnitId(state) {
   return `unit_${String(state.nextUnitId).padStart(3, '0')}`;
 }
 
-// Получить характеристики юнита по классу
-function getClassStats(unitClass) {
+// Получить характеристики юнита по классу (экспортируется для reuse в других системах)
+export function getClassStats(unitClass) {
   if (!_unitsData || !_unitsData.classes) {
     // Fallback если конфиг не загружен
-    return { hp: 100, gatheringRate: 1.0 };
+    return { hp: 100, gatheringRate: 1.0, gatheringType: ['wood', 'ore', 'water', 'coal'], trainingTime: 50 };
   }
-  return _unitsData.classes[unitClass] || { hp: 100, gatheringRate: 1.0 };
+  const stats = _unitsData.classes[unitClass] || { hp: 100, gatheringRate: 1.0 };
+  // Добавляем дефолты если не указаны
+  return {
+    hp: stats.hp || 100,
+    gatheringRate: stats.gatheringRate || 1.0,
+    gatheringType: stats.gatheringType || ['wood', 'ore', 'water', 'coal'],
+    trainingTime: stats.trainingTime || 50,
+  };
 }
 
 // Создаёт нового юнита с заданными параметрами
@@ -44,6 +51,8 @@ export function createUnit(state, unitClass, unitSex, age = UNIT_AGE.ADULT) {
     hp:         stats.hp,
     maxHp:      Math.floor(stats.hp * maxHpMultiplier),
     buildingId: null,
+    ageTicks:   0,          // Счётчик тиков с последнего возраста (для старения)
+    training:   null,       // { targetClass, ticksLeft, status } - null если не обучается
     gathering: {
       spotId: null,
       rate:   stats.gatheringRate,

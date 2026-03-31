@@ -16,6 +16,7 @@ import { log }         from '../utils/logger.js';
 
 import { updateResources }     from '../systems/resources.js';
 import { updateUnits }         from '../systems/units.js';
+import { updateTraining }      from '../systems/training.js';
 // import { updateBuildings }     from '../systems/buildings.js';
 // import { updatePopulation }    from '../systems/population.js';
 // import { updateWaves }         from '../systems/waves.js';
@@ -106,6 +107,7 @@ export class GameLoop {
     // 2–8. Системы раскомментируются по мере создания:
     updateResources(gameState, deltaMs);
     updateUnits(gameState, deltaMs);
+    updateTraining(gameState, deltaMs);
     // updateBuildings(gameState, deltaMs);
     // updatePopulation(gameState, deltaMs);
     // updateWaves(gameState, deltaMs);

@@ -1,10 +1,40 @@
 {
   "classes": {
-    "worker":   { "hp": 100, "gatheringRate": 1.0 },
-    "soldier":  { "hp": 120, "gatheringRate": 0.8 },
-    "engineer": { "hp": 80,  "gatheringRate": 0.5 },
-    "hunter":   { "hp": 100, "gatheringRate": 1.3 },
-    "farmer":   { "hp": 100, "gatheringRate": 0.7 }
+    "worker": {
+      "hp": 100,
+      "gatheringRate": 1.0,
+      "gatheringType": ["wood", "ore", "water", "coal"],
+      "trainingTime": 50,
+      "description": "Рабочий — базовый класс. Добывает дерево, руду, воду и уголь."
+    },
+    "soldier": {
+      "hp": 120,
+      "gatheringRate": 0.8,
+      "gatheringType": [],
+      "trainingTime": 80,
+      "description": "Солдат — защитник поселения. Может патрулировать и сражаться с зомби."
+    },
+    "engineer": {
+      "hp": 80,
+      "gatheringRate": 0.5,
+      "gatheringType": ["wood", "ore"],
+      "trainingTime": 100,
+      "description": "Инженер — мастер строительства и технологий. Медленнее добывает ресурсы, но ускоряет постройки."
+    },
+    "hunter": {
+      "hp": 100,
+      "gatheringRate": 1.3,
+      "gatheringType": ["food_hunt"],
+      "trainingTime": 60,
+      "description": "Охотник — специалист по охоте и рыбалке. Быстрее добывает еду через охоту."
+    },
+    "farmer": {
+      "hp": 100,
+      "gatheringRate": 0.7,
+      "gatheringType": ["food_gather"],
+      "trainingTime": 70,
+      "description": "Фермер — специалист по земледелию. Может собирать растения и ухаживать за посевами."
+    }
   },
   "defaults": {
     "maxHpMultiplier": 1.0
