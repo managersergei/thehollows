@@ -3,19 +3,11 @@ import { log } from '../utils/logger.js';
 let db = null;
 let SQL = null;
 
-// Загрузить sql.js через fetch + Function (обход ESM/CJS проблемы)
-async function loadSqlJs() {
-  const response = await fetch('./lib/sql.js/sql-wasm.js');
-  const code = await response.text();
-  const f = new Function('exports', code);
-  const exports = {};
-  f(exports);
-  return exports.Module({
-    locateFile: file => `./lib/sql.js/${file}`
-  });
-}
-
-// Инициализировать базу данных (вызывается из main.js)
+/**
+ * Инициализировать базу данных (вызывается из main.js)
+ * @param {string} [schemaSql] - SQL для создания схемы
+ * @returns {Promise<any>} Экземпляр базы данных
+ */
 export async function initDatabase(schemaSql) {
   if (db) {
     log.warn('database', 'База данных уже инициализирована');
@@ -24,8 +16,13 @@ export async function initDatabase(schemaSql) {
 
   log.info('database', 'Инициализация SQLite...');
 
-  // Загрузить sql.js через fetch (хак для ESM)
-  SQL = await loadSqlJs();
+  // Динамический импорт sql.js (ESM совместимый)
+  const initSqlJs = (await import('sql.js')).default;
+  
+  // Инициализировать sql.js с указанием расположения WASM файла
+  SQL = await initSqlJs({
+    locateFile: file => `/node_modules/sql.js/dist/${file}`
+  });
 
   // Создать in-memory базу данных
   db = new SQL.Database();
@@ -40,7 +37,11 @@ export async function initDatabase(schemaSql) {
   return db;
 }
 
-// Получить экземпляр базы данных
+/**
+ * Получить экземпляр базы данных
+ * @returns {any} Экземпляр БД
+ * @throws {Error} Если БД не инициализирована
+ */
 export function getDatabase() {
   if (!db) {
     throw new Error('База данных не инициализирована. Вызовите initDatabase() сначала.');
@@ -48,7 +49,12 @@ export function getDatabase() {
   return db;
 }
 
-// Выполнить запрос с параметрами
+/**
+ * Выполнить запрос с параметрами (SELECT)
+ * @param {string} sql - SQL запрос
+ * @param {any[]} [params] - Параметры запроса
+ * @returns {any[]} Массив результатов
+ */
 export function query(sql, params = []) {
   const stmt = getDatabase().prepare(sql);
   stmt.bind(params);
@@ -60,12 +66,18 @@ export function query(sql, params = []) {
   return results;
 }
 
-// Выполнить запрос без возврата результатов (INSERT, UPDATE, DELETE)
+/**
+ * Выполнить запрос без возврата результатов (INSERT, UPDATE, DELETE)
+ * @param {string} sql - SQL запрос
+ * @param {any[]} [params] - Параметры запроса
+ */
 export function execute(sql, params = []) {
   getDatabase().run(sql, params);
 }
 
-// Закрыть базу данных (при закрытии игры)
+/**
+ * Закрыть базу данных (при закрытии игры)
+ */
 export function closeDatabase() {
   if (db) {
     db.close();
@@ -74,15 +86,21 @@ export function closeDatabase() {
   }
 }
 
-// Экспорт для отладки
+/**
+ * Экспорт базы данных в буфер (для сохранения)
+ * @returns {Uint8Array|null} Бинарный буфер БД
+ */
 export function exportDatabase() {
   if (!db) return null;
   const data = db.export();
-  const buffer = new Uint8Array(data);
-  return buffer;
+  return new Uint8Array(data);
 }
 
-// Импорт из буфера (для загрузки сохранения)
+/**
+ * Импорт базы данных из буфера (для загрузки сохранения)
+ * @param {Uint8Array} buffer - Бинарный буфер БД
+ * @returns {any} Экземпляр БД
+ */
 export function importDatabase(buffer) {
   if (db) {
     db.close();
