@@ -12,6 +12,7 @@ import { log }            from './utils/logger.js';
 import { loadScripts }     from './events/scripts.js';
 import { spawnStartingUnits } from './systems/units.js';
 import { initResourceSpots, setGatheringConfig } from './systems/resources.js';
+import { setUnitsData } from './core/unit-factory.js';
 import { updateHUD } from './ui/hud/index.js';
 
 // ── Загрузка данных ────────────────────────────────────
@@ -23,14 +24,14 @@ async function loadJSON(path) {
 }
 
 async function loadAllData() {
-  const [config, units, buildings, events, resourceSpots] = await Promise.all([
+  const [config, unitsData, buildings, events, resourceSpots] = await Promise.all([
     loadJSON('./data/config.json'),
-    loadJSON('./data/units.json').catch(() => null),
+    loadJSON('./data/units-data.json').catch(() => null),
     loadJSON('./data/buildings.json').catch(() => null),
     loadJSON('./events/events.json').catch(() => null),
     loadJSON('./data/resource-spots.json').catch(() => null),
   ]);
-  return { config, units, buildings, events, resourceSpots };
+  return { config, unitsData, buildings, events, resourceSpots };
 }
 
 // ── Старт ─────────────────────────────────────────────
@@ -52,6 +53,11 @@ async function main() {
     // Инициализировать gameState
     initState(data.config);
     log.info('main', 'gameState инициализирован');
+
+    // Инициализация характеристик юнитов
+    if (data.unitsData) {
+      setUnitsData(data.unitsData);
+    }
 
     // Спавн начальных юнитов
     spawnStartingUnits(gameState);

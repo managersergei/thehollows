@@ -1,0 +1,12 @@
+{
+  "classes": {
+    "worker":   { "hp": 100, "gatheringRate": 1.0 },
+    "soldier":  { "hp": 120, "gatheringRate": 0.8 },
+    "engineer": { "hp": 80,  "gatheringRate": 0.5 },
+    "hunter":   { "hp": 100, "gatheringRate": 1.3 },
+    "farmer":   { "hp": 100, "gatheringRate": 0.7 }
+  },
+  "defaults": {
+    "maxHpMultiplier": 1.0
+  }
+}
