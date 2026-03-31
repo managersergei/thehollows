@@ -3,19 +3,23 @@
 // Никакой игровой логики здесь.
 
 import { initState, gameState } from './core/state.js';
-import { GameLoop }       from './core/loop.js';
-import { validateAllData } from './core/validator.js';
+import { GameLoop } from './core/loop.js';
 import { setupErrorHandler } from './core/error-handler.js';
-import { setLevel }       from './utils/logger.js';
-import { log }            from './utils/logger.js';
+import { setLevel } from './utils/logger.js';
+import { log } from './utils/logger.js';
 
-import { loadScripts }     from './events/scripts.js';
+import { loadScripts } from './events/scripts.js';
 import { spawnStartingUnits } from './systems/units.js';
 import { initResourceSpots, setGatheringConfig } from './systems/resources.js';
 import { setUnitsData } from './core/unit-factory.js';
 import { updateHUD } from './ui/hud/index.js';
 
-// ── Загрузка данных ────────────────────────────────────
+import { initDatabase } from './database/sqlite-connector.js';
+import { runMigrations } from './database/migrations.js';
+import { seedDatabase } from './database/seed.js';
+import { configRepo, unitClassesRepo, resourceSpotsRepo, gameEventsRepo } from './database/repositories/index.js';
+
+// ── Загрузка данных из JSON (fallback) ─────────────────
 
 async function loadJSON(path) {
   const response = await fetch(path);
@@ -23,15 +27,48 @@ async function loadJSON(path) {
   return response.json();
 }
 
-async function loadAllData() {
-  const [config, unitsData, buildings, events, resourceSpots] = await Promise.all([
+async function loadJSONFallback(path) {
+  try {
+    return await loadJSON(path);
+  } catch (err) {
+    log.warn('main', `Не удалось загрузить ${path}: ${err.message}`);
+    return null;
+  }
+}
+
+async function loadAllJSONData() {
+  const [config, unitsData, events, resourceSpots] = await Promise.all([
     loadJSON('./data/config.json'),
-    loadJSON('./data/units-data.json').catch(() => null),
-    loadJSON('./data/buildings.json').catch(() => null),
-    loadJSON('./events/events.json').catch(() => null),
-    loadJSON('./data/resource-spots.json').catch(() => null),
+    loadJSONFallback('./data/units-data.json'),
+    loadJSONFallback('./events/events.json'),
+    loadJSONFallback('./data/resource-spots.json'),
   ]);
-  return { config, unitsData, buildings, events, resourceSpots };
+  return { config, unitsData, events, resourceSpots };
+}
+
+// ── Загрузка данных из SQLite ──────────────────────────
+
+async function loadFromSQLite() {
+  log.info('main', 'Загрузка данных из SQLite...');
+  
+  // Получить конфиг из БД
+  const config = configRepo.getFullConfig();
+  
+  // Получить данные для unit-factory
+  const unitClasses = unitClassesRepo.getAllClassesForFactory();
+  
+  // Получить события
+  const events = gameEventsRepo.getAllForScripts();
+  
+  // Получить точки ресурсов (для инициализации state)
+  const resourceSpots = { spots: resourceSpotsRepo.getAllForInit() };
+  
+  return {
+    config,
+    unitsData: { classes: unitClasses },
+    events,
+    resourceSpots
+  };
 }
 
 // ── Старт ─────────────────────────────────────────────
@@ -42,13 +79,26 @@ async function main() {
     setupErrorHandler();
     
     log.info('main', 'Загружаю конфиги...');
-    const data = await loadAllData();
-
-    // Настроить уровень логгирования из конфига
-    setLevel(data.config.log_level);
-
-    // Проверить что всё загружено правильно
-    validateAllData(data);
+    
+    // Сначала пробуем загрузить JSON (для обратной совместимости и seed)
+    const jsonData = await loadAllJSONData();
+    
+    // Инициализировать SQLite с схемой
+    const schemaResponse = await fetch('./database/schema.sql');
+    const schemaSql = await schemaResponse.text();
+    await initDatabase(schemaSql);
+    
+    // Заполнить БД данными из JSON
+    seedDatabase(jsonData);
+    
+    // Запустить миграции
+    await runMigrations();
+    
+    // Загрузить данные уже из SQLite
+    const data = await loadFromSQLite();
+    
+    // Настроить уровень логгирования
+    setLevel(data.config.log_level || 'info');
 
     // Инициализировать gameState
     initState(data.config);
@@ -66,16 +116,19 @@ async function main() {
     updateHUD(gameState, 1);
 
     // Инициализация системы ресурсов
-    if (data.resourceSpots) {
+    if (data.resourceSpots && data.resourceSpots.spots) {
       initResourceSpots(gameState, data.resourceSpots);
     }
-    if (data.config.gathering) {
-      setGatheringConfig(data.config);
-    }
+    
+    // Инициализация конфига gathering
+    setGatheringConfig(data.config);
 
     // Загрузить нарративные скрипты
-    if (data.events) {
+    if (data.events && data.events.length > 0) {
       loadScripts(data.events);
+    } else {
+      // Fallback на JSON
+      loadScripts(jsonData.events || []);
     }
 
     // Запустить игровой цикл

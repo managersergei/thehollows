@@ -70,6 +70,18 @@ the-hollows/
     ├── combat.js         ← адаптер к боевому коду The Hollows (Фаза 3)
     ├── logger.js         ← уровни логов с форматированием ✅
     └── save.js           ← сериализация / восстановление gameState ✅
+
+├── database/              ← SQLite база данных (sql.js in-memory)
+│   ├── sqlite-connector.js ← подключение, query, execute
+│   ├── schema.sql        ← схема таблиц
+│   ├── migrations.js     ← проверка схемы и данных
+│   ├── seed.js           ← конвертация JSON → SQLite
+│   └── repositories/    ← паттерн Repository
+│       ├── base-repo.js          ← базовые CRUD операции
+│       ├── config-repo.js        ← доступ к config таблицам
+│       ├── unit-classes-repo.js  ← характеристики юнитов
+│       ├── resource-spots-repo.js ← точки ресурсов
+│       └── game-events-repo.js   ← нарративные события
 ```
 
 ---
@@ -373,3 +385,129 @@ load()  // parse + validate + restore
 `ui/dev-overlay.js` — таблица текущего `gameState` поверх игры. Включается клавишей `D`. Отключается через `config.json { "dev_mode": false }` в релизе.
 
 `utils/logger.js` — уровни `debug / info / warn / error`. Формат: `[тик 342] [happiness] -10: unit_07 died`. Уровень настраивается в `config.json`.
+
+---
+
+## База данных SQLite
+
+### Зачем
+
+SQLite используется для хранения **статичных данных** (конфиги, характеристики, события) в in-memory базе. Это упрощает:
+- Управление зависимостями — данные в таблицах, не разбросаны по JSON
+- Расширение — добавление новых параметров без изменения структуры JSON
+- Быстрый доступ — SELECT запросы быстрее чем JSON.parse()
+
+### Стек
+
+- **sql.js** — порт SQLite на JavaScript (работает в браузере)
+- **Паттерн Repository** — абстракция над SQL запросами
+
+### Структура таблиц
+
+#### config — глобальные параметры игры
+```sql
+CREATE TABLE config (
+    key TEXT PRIMARY KEY,
+    value REAL,           -- числовые значения
+    value_text TEXT,      -- для JSON, массивов, строк
+    category TEXT         -- 'time', 'gameplay', 'resources', 'population'
+);
+```
+
+#### unit_classes — характеристики юнитов
+```sql
+CREATE TABLE unit_classes (
+    id TEXT PRIMARY KEY,
+    max_hp REAL,
+    gathering_rate REAL,
+    description TEXT
+);
+```
+
+#### resource_spots — шаблоны точек ресурсов
+```sql
+CREATE TABLE resource_spots (
+    id TEXT PRIMARY KEY,
+    type TEXT,            -- 'wood', 'food', 'water', 'ore', 'coal'
+    name TEXT,
+    total_amount INTEGER,
+    base_rate REAL,
+    requires_tech TEXT    -- NULL если не требует технологию
+);
+```
+
+#### game_events — нарративные скрипты
+```sql
+CREATE TABLE game_events (
+    id TEXT PRIMARY KEY,
+    description TEXT,
+    active INTEGER,       -- 0/1
+    once INTEGER,         -- однократное событие
+    
+    condition_type TEXT,  -- 'resource_gte', 'unit_count_gte'
+    condition_key TEXT,   -- для resource_gte: 'resource'
+    condition_value REAL, -- порог
+    
+    action_type TEXT,     -- 'spawn_unit', 'unlock_ui'
+    action_params TEXT    -- JSON с параметрами
+);
+```
+
+### Как работает
+
+```
+main.js
+  ├── loadJSON()           ← загрузка из JSON файлов
+  ├── initDatabase()       ← создание in-memory SQLite
+  ├── seedDatabase()       ← конвертация JSON → SQLite
+  ├── runMigrations()      ← проверка схемы
+  └── loadFromSQLite()     ← чтение данных через repositories
+```
+
+### Как добавить новый репозиторий
+
+1. Создать `database/repositories/новый-репо.js`
+2. Унаследовать от `BaseRepository`
+3. Экспортировать singleton
+4. Импортировать в `database/repositories/index.js`
+
+```javascript
+// database/repositories/example-repo.js
+import { BaseRepository } from './base-repo.js';
+
+export class ExampleRepository extends BaseRepository {
+  constructor() {
+    super('example_table');
+  }
+
+  getSomething(id) {
+    return this.findById(id);
+  }
+}
+
+export const exampleRepo = new ExampleRepository();
+```
+
+### Как добавить новую таблицу
+
+1. Добавить `CREATE TABLE` в `database/schema.sql`
+2. Добавить `seed` функцию в `database/seed.js`
+3. Создать репозиторий
+4. Обновить `main.js` для вызова seed
+
+### Откат к JSON (fallback)
+
+Если SQLite не работает, игра может читать напрямую из JSON (для отладки):
+```javascript
+if (data.events && data.events.length > 0) {
+  loadScripts(data.events);
+} else {
+  loadScripts(jsonData.events || []);
+}
+```
+
+### Важно
+
+- **gameState НЕ хранится в SQLite** — это in-memory объект
+- **Сохранения** — JSON в localStorage (пока), потом можно мигрировать на SQLite
+- **Динамические данные** (юниты, ресурсы) — всегда в gameState
