@@ -8,6 +8,11 @@ export default defineConfig({
   },
   server: {
     port: 8080,
-    open: false
+    open: false,
+    host: true,
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
+    }
   }
 });

@@ -1,0 +1,24 @@
+{
+  "minDistanceBetweenBuildings": 2,
+  "zones": [
+    { "id": "center", "type": "center", "radius": 3, "priority": 1 },
+    { "id": "inner", "type": "inner", "radius": 6, "priority": 2 },
+    { "id": "outer", "type": "outer", "radius": 10, "priority": 3 }
+  ],
+  "buildingZoneRules": {
+    "admin_center": { "zone": "center", "required": true },
+    "shelter": { "zone": "center", "required": true },
+    "warehouse": { "zone": "inner", "required": true },
+    "sawmill": { "zone": "outer", "adjacentToResource": "forest" },
+    "mine": { "zone": "outer", "adjacentToResource": "mountain" },
+    "farm": { "zone": "outer", "adjacentToResource": "field" },
+    "quarry": { "zone": "outer", "adjacentToResource": "stone" },
+    "hunter_house": { "zone": "outer", "adjacentToResource": "forest" },
+    "career_center": { "zone": "inner" },
+    "science_center": { "zone": "inner" },
+    "medpost": { "zone": "inner" },
+    "watchtower": { "zone": "outer", "edgeOnly": true },
+    "barricade": { "zone": "outer", "edgeOnly": true },
+    "kitchen": { "zone": "inner" }
+  }
+}

@@ -5,7 +5,7 @@ import { openDB } from 'idb';
 import { log } from '../utils/logger.js';
 
 const DB_NAME = 'the-hollows';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let db = null;
 
@@ -23,7 +23,7 @@ export async function initDatabase() {
 
   try {
     db = await openDB(DB_NAME, DB_VERSION, {
-      upgrade(database) {
+      upgrade(database, oldVersion) {
         // Config — key-value хранилище
         if (!database.objectStoreNames.contains('config')) {
           database.createObjectStore('config', { keyPath: 'key' });
@@ -46,11 +46,6 @@ export async function initDatabase() {
           store.createIndex('active', 'active');
         }
 
-        // Buildings — справочник зданий
-        if (!database.objectStoreNames.contains('buildings')) {
-          database.createObjectStore('buildings', { keyPath: 'id' });
-        }
-
         // Technologies — дерево технологий
         if (!database.objectStoreNames.contains('technologies')) {
           const store = database.createObjectStore('technologies', { keyPath: 'id' });
@@ -66,6 +61,34 @@ export async function initDatabase() {
         if (!database.objectStoreNames.contains('enemyTemplates')) {
           const store = database.createObjectStore('enemyTemplates', { keyPath: 'id' });
           store.createIndex('hp', 'hp');
+        }
+
+        // === BUILDING SYSTEM (v2) ===
+        
+        // Buildings catalog — справочник зданий
+        if (!database.objectStoreNames.contains('buildings_catalog')) {
+          const store = database.createObjectStore('buildings_catalog', { keyPath: 'id' });
+          store.createIndex('category', 'category');
+          store.createIndex('unlockResearch', 'unlockResearch');
+        }
+
+        // Building spots — места для постройки
+        if (!database.objectStoreNames.contains('building_spots')) {
+          const store = database.createObjectStore('building_spots', { keyPath: 'id' });
+          store.createIndex('type', 'type');
+          store.createIndex('buildingId', 'buildingId');
+        }
+
+        // Building upgrades — улучшения зданий
+        if (!database.objectStoreNames.contains('building_upgrades')) {
+          const store = database.createObjectStore('building_upgrades', { keyPath: 'id' });
+          store.createIndex('buildingId', 'buildingId');
+          store.createIndex('tier', 'tier');
+        }
+
+        // Building upgrade requirements — требования для улучшений
+        if (!database.objectStoreNames.contains('building_upgrade_requirements')) {
+          database.createObjectStore('building_upgrade_requirements', { keyPath: 'id' });
         }
       }
     });
@@ -106,14 +129,51 @@ export function closeDatabase() {
  */
 export async function clearDatabase() {
   const database = getDatabase();
-  const stores = ['config', 'unitClasses', 'resourceSpots', 'gameEvents', 
-                  'buildings', 'technologies', 'happinessTriggers', 'enemyTemplates'];
   
-  const tx = database.transaction(stores, 'readwrite');
-  await Promise.all([
-    ...stores.map(store => tx.objectStore(store).clear()),
-    tx.done
-  ]);
+  // Старые таблицы (v1)
+  const oldStores = ['config', 'unitClasses', 'resourceSpots', 'gameEvents', 
+                     'buildings', 'technologies', 'happinessTriggers', 'enemyTemplates'];
+  
+  // Новые таблицы (v2)
+  const newStores = ['buildings_catalog', 'building_spots', 'building_upgrades', 
+                     'building_upgrade_requirements'];
+  
+  const allStores = [...oldStores, ...newStores];
+  
+  // Разбиваем транзакции: старые таблицы отдельно от новых
+  try {
+    // Очищаем старые таблицы
+    const oldTx = database.transaction(oldStores, 'readwrite');
+    await Promise.all([
+      ...oldStores.map(store => {
+        try {
+          return oldTx.objectStore(store).clear();
+        } catch {
+          return Promise.resolve(); // Таблица может не существовать
+        }
+      }),
+      oldTx.done
+    ]);
+  } catch (err) {
+    log.warn('database', `Ошибка очистки старых таблиц: ${err.message}`);
+  }
+  
+  try {
+    // Очищаем новые таблицы
+    const newTx = database.transaction(newStores, 'readwrite');
+    await Promise.all([
+      ...newStores.map(store => {
+        try {
+          return newTx.objectStore(store).clear();
+        } catch {
+          return Promise.resolve(); // Таблица может не существовать
+        }
+      }),
+      newTx.done
+    ]);
+  } catch (err) {
+    log.warn('database', `Ошибка очистки новых таблиц: ${err.message}`);
+  }
   
   log.info('database', 'База данных очищена');
 }

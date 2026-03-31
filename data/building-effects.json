@@ -1,0 +1,42 @@
+{
+  "effects": [
+    { "id": "gather_wood", "type": "gathering_speed", "resource": "wood", "multiplier": 1.5 },
+    { "id": "gather_coal", "type": "gathering_speed", "resource": "coal", "multiplier": 1.5 },
+    { "id": "gather_food", "type": "gathering_speed", "resource": "food", "multiplier": 1.5 },
+    { "id": "gather_ore", "type": "gathering_speed", "resource": "ore", "multiplier": 1.5 },
+    { "id": "gather_stone", "type": "gathering_speed", "resource": "stone", "multiplier": 1.5 },
+    { "id": "storage_food", "type": "storage", "resource": "food", "bonus": 30 },
+    { "id": "storage_water", "type": "storage", "resource": "water", "bonus": 30 },
+    { "id": "storage_wood", "type": "storage", "resource": "wood", "bonus": 50 },
+    { "id": "storage_ore", "type": "storage", "resource": "ore", "bonus": 40 },
+    { "id": "storage_coal", "type": "storage", "resource": "coal", "bonus": 40 },
+    { "id": "storage_stone", "type": "storage", "resource": "stone", "bonus": 40 },
+    { "id": "hp_regen_05", "type": "hp_regen", "bonus": 0.5 },
+    { "id": "healing_2", "type": "healing", "multiplier": 2.0 },
+    { "id": "vision_2", "type": "vision_radius", "bonus": 2 },
+    { "id": "build_radius_1", "type": "build_radius", "bonus": 1 },
+    { "id": "food_eff_125", "type": "food_efficiency", "multiplier": 1.25 },
+    { "id": "research_speed_1", "type": "research_speed", "multiplier": 1.0 },
+    { "id": "defense_20", "type": "defense", "bonus": 20 },
+    { "id": "zombie_slow_05", "type": "zombie_slowdown", "multiplier": 0.5 },
+    { "id": "unlocks_laws", "type": "unlock", "feature": "laws" },
+    { "id": "enables_children", "type": "unlock", "feature": "children" },
+    { "id": "enables_retraining", "type": "unlock", "feature": "retraining" },
+    { "id": "enables_research", "type": "unlock", "feature": "research" },
+    { "id": "unlocks_hunter", "type": "unlock_unit_class", "unitClass": "hunter" }
+  ],
+  "buildingEffects": {
+    "admin_center": ["unlocks_laws", "build_radius_1"],
+    "shelter": ["hp_regen_05", "enables_children"],
+    "warehouse": ["storage_food", "storage_water", "storage_wood", "storage_ore", "storage_coal"],
+    "sawmill": ["gather_wood"],
+    "mine": ["gather_coal"],
+    "hunter_house": ["unlocks_hunter"],
+    "career_center": ["enables_retraining"],
+    "science_center": ["enables_research", "research_speed_1"],
+    "medpost": ["healing_2"],
+    "watchtower": ["vision_2"],
+    "barricade": ["defense_20", "zombie_slow_05"],
+    "kitchen": ["food_eff_125"]
+  }
+}
