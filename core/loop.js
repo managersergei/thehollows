@@ -146,10 +146,12 @@ export class GameLoop {
   // ── Планирование следующего тика ──────────────────────
 
   _schedule() {
+    const interval = this.clock.tickRateMs;
+    console.log(`[loop] Планирую тик через ${interval}ms (tickRate=${this.clock._tickRateMs}, speed=${this.clock.speedMultiplier})`);
     this._timer = setTimeout(() => {
       if (!this._running || this.clock.paused) return;
       this._tick();
       this._schedule();
-    }, this.clock.tickRateMs);
+    }, interval);
   }
 }

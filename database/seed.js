@@ -34,9 +34,9 @@ export function seedConfig(config) {
     storage_coal: 'resources',
     
     // Старение
-    aging_child_ticks: 'population',
-    aging_adult_ticks: 'population',
-    aging_veteran_ticks: 'population',
+    'aging.child_ticks': 'population',
+    'aging.adult_ticks': 'population',
+    'aging.veteran_ticks': 'population',
     veteran_multiplier: 'population',
     
     // Потребление
@@ -84,7 +84,7 @@ export function seedConfig(config) {
     'waves_first_wave_min_ticks', 'waves_first_wave_max_ticks',
     'waves_interval_min_ticks', 'waves_interval_max_ticks', 'waves_scaling_factor',
     'leader_hp', 'leader_base_encounter_chance', 'leader_travel_ticks_per_location',
-    'aging_child_ticks', 'aging_adult_ticks', 'aging_veteran_ticks',
+    'aging.child_ticks', 'aging.adult_ticks', 'aging.veteran_ticks',
   ];
 
   for (const key of numericKeys) {
@@ -249,6 +249,12 @@ export function seedDatabase(jsonData) {
 }
 
 // Вспомогательная функция для получения вложенных значений
+// Поддерживает: ключи верхнего уровня (tick_rate_ms) и вложенные пути (aging.child_ticks)
 function getNestedValue(obj, path) {
-  return path.split('_').reduce((current, key) => current && current[key], obj);
+  // Если содержит '.' — вложенный путь (например, aging.child_ticks)
+  if (path.includes('.')) {
+    return path.split('.').reduce((current, key) => current && current[key], obj);
+  }
+  // Иначе — ключ верхнего уровня (например, tick_rate_ms)
+  return obj[path];
 }

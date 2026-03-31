@@ -453,6 +453,61 @@ CREATE TABLE game_events (
 );
 ```
 
+### Логика seed.js
+
+При заполнении БД используются два типа ключей:
+
+**1. Ключи верхнего уровня** (в JSON — вне вложенных объектов):
+- `tick_rate_ms` → ищется как `config.tick_rate_ms`
+- Ключ в БД: `tick_rate_ms`
+
+**2. Вложенные пути** (в JSON — внутри объектов):
+- `aging.child_ticks` → ищется как `config.aging.child_ticks`
+- Ключ в БД: `aging.child_ticks`
+
+⚠️ **ВАЖНО: Использовать `.` как разделитель, не `_`!**
+- ❌ Неправильно: `path.split('_')` (ищет `config.t.i.c.k...`)
+- ✅ Правильно: `path.includes('.') ? split('.') : obj[path]`
+
+#### Пример конфига
+
+```javascript
+// data/config.json
+{
+  "tick_rate_ms": 1000,           // верхний уровень
+  "aging": {
+    "child_ticks": 200            // вложенный
+  }
+}
+
+// seed.js
+getNestedValue(config, 'tick_rate_ms')      // → 1000
+getNestedValue(config, 'aging.child_ticks') // → 200
+```
+
+#### categories и numericKeys
+
+Для каждого ключа указывается категория в объекте `categories` и добавляется в массив `numericKeys`. Это нужно для итерации при seed:
+
+```javascript
+const categories = {
+  tick_rate_ms: 'time',
+  'aging.child_ticks': 'population',
+  // ...
+};
+
+const numericKeys = [
+  'tick_rate_ms',
+  'aging.child_ticks',
+  // ...
+];
+```
+
+При добавлении нового параметра в config.json:
+1. Добавить ключ в `categories` с правильной категорией
+2. Добавить ключ в `numericKeys`
+3. Использовать `.` для вложенных, без разделителя для верхнего уровня
+
 ### Как работает
 
 ```
