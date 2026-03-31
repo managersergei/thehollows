@@ -12,11 +12,10 @@ export async function initDatabase(schemaSql) {
 
   log.info('database', 'Инициализация SQLite...');
 
-  // Динамический импорт sql.js (CommonJS модуль) через .default
-  const sqlJsModule = await import('../lib/sql.js/sql-wasm.js');
-  const initSqlJs = sqlJsModule.default;
+  // Динамический импорт sql.js (ESM модуль с именованным экспортом)
+  const { initSqlJs } = await import('../lib/sql.js/sql-wasm.js');
 
-  // Инициализировать sql.js из локальной папки (initSqlJs возвращает Promise)
+  // Инициализировать sql.js из локальной папки
   SQL = await initSqlJs({
     locateFile: file => `./lib/sql.js/${file}`
   });
