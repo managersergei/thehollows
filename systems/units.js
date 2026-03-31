@@ -5,32 +5,8 @@
 import { UNIT_STATUS, UNIT_AGE, UNIT_CLASS, UNIT_SEX, GAME_EVENT } from '../utils/constants.js';
 import { gameEvents } from '../events/game-events.js';
 import { log } from '../utils/logger.js';
-import { randomBetween, chance } from '../utils/math.js';
-
-// Генерирует уникальный ID для юнита (принимает state как параметр)
-function generateUnitId(state) {
-  state.nextUnitId++;
-  return `unit_${String(state.nextUnitId).padStart(3, '0')}`;
-}
-
-// Создаёт нового юнита с заданными параметрами (принимает state как параметр)
-function createUnit(state, unitClass, unitSex, age = UNIT_AGE.ADULT) {
-  return {
-    id:       generateUnitId(state),
-    class:    unitClass,
-    sex:      unitSex,
-    age:      age,
-    status:   UNIT_STATUS.IDLE,
-    task:     null,
-    hp:       100,
-    maxHp:    100,
-    buildingId: null, // где живёт
-    gathering: {
-      spotId: null,   // ID точки ресурсов где работает
-      rate: 1,        // текущая скорость добычи
-    },
-  };
-}
+import { chance } from '../utils/math.js';
+import { createUnit } from '../core/unit-factory.js';
 
 // Спавн начальных 5 юнитов (4 рабочих + 1 солдат)
 // Вызывается из main.js после initState(state)

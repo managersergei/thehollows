@@ -37,11 +37,3 @@ export function ticksToTime(ticks, tickRateMs = 1000) {
     minute: totalMinutes % 60,
   };
 }
-
-// Форматирование игрового времени для UI
-export function formatTime(ticks, tickRateMs = 1000) {
-  const { day, hour, minute } = ticksToTime(ticks, tickRateMs);
-  const h = String(hour).padStart(2, '0');
-  const m = String(minute).padStart(2, '0');
-  return `День ${day + 1}, ${h}:${m}`;
-}

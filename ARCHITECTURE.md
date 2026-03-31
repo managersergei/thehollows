@@ -18,6 +18,8 @@ the-hollows/
 │   ├── loop.js           ← setInterval, порядок вызова систем
 │   ├── state.js          ← единый gameState + createInitialState()
 │   ├── input-queue.js    ← очередь действий игрока
+│   ├── time-manager.js   ← обновление игрового времени (дни, часы, минуты) ✅
+│   ├── unit-factory.js   ← создание юнитов (единая точка спавна) ✅
 │   └── validator.js      ← проверка конфигов при старте
 │
 ├── systems/              ← логика игры (только читают и пишут gameState)
@@ -48,19 +50,26 @@ the-hollows/
 │
 ├── ui/                   ← только читает gameState, никогда не пишет
 │   ├── renderer.js       ← dirty-check, делегирование (Фаза 1)
-│   ├── hud.js            ← все цифры на экране ✅ (Фаза 1)
+│   ├── hud/              ← модульная панель HUD ✅ (Фаза 1)
+│   │   ├── index.js      ← главный модуль, вызывает остальные
+│   │   ├── time-panel.js       ← день и время (HH:MM)
+│   │   ├── resources-panel.js   ← еда, вода, дерево, руда, уголь
+│   │   ├── happiness-panel.js  ← счастье
+│   │   ├── units-panel.js      ← Alive/Total
+│   │   └── speed-panel.js      ← скорость игры
 │   ├── dev-overlay.js    ← таблица state по клавише D (Фаза 1)
 │   ├── map/
 │   │   ├── settlement.js ← локальная карта поселения (Фаза 2)
 │   │   └── world.js      ← карта мира при зум-ауте (Фаза 2)
-│   └── panels/           ← создаются только когда hud.js > 200 строк
+│   └── panels/           ← создаются только когда hud/ > 200 строк
 │
 └── utils/                ← чистые функции, без состояния
-│   ├── constants.js      ← UNIT_STATUS, TASK_TYPE и другие enum-объекты ✅
-│   ├── math.js           ← clamp, randomBetween, chance ✅
-│   ├── combat.js         ← адаптер к боевому коду The Hollows (Фаза 3)
-│   ├── logger.js         ← уровни логов с форматированием ✅
-│   └── save.js           ← сериализация / восстановление gameState ✅
+    ├── constants.js      ← UNIT_STATUS, TASK_TYPE и другие enum-объекты ✅
+    ├── math.js           ← clamp, randomBetween, chance, lerp, round ✅
+    ├── time-format.js    ← форматирование времени для UI (HH:MM) ✅
+    ├── combat.js         ← адаптер к боевому коду The Hollows (Фаза 3)
+    ├── logger.js         ← уровни логов с форматированием ✅
+    └── save.js           ← сериализация / восстановление gameState ✅
 ```
 
 ---
@@ -107,13 +116,13 @@ export let gameState = {}; // не null!
 
 ## Железные правила
 
-### 0. Events могут импортировать systems
+### 0. Events используют unit-factory.js
 
-В отличие от систем между собой, `events/` может импортировать функции из `systems/`:
+В отличие от систем между собой, `events/` может импортировать функции из `core/unit-factory.js`:
 
 ```javascript
 // events/scripts.js — допустимо
-import { spawnUnit } from '../systems/units.js';
+import { createUnit } from '../core/unit-factory.js';
 ```
 
 Это нужно для нарративных скриптов которые должны создавать юнитов.
@@ -185,6 +194,17 @@ unit.status = UNIT_STATUS.IDLE;
 unit.task = TASK_TYPE.GATHER;
 ```
 
+### 7. Спавн юнитов — только через unit-factory
+
+Все места где создаются юниты должны использовать `core/unit-factory.js`:
+- `systems/units.js` — для стартовых и обычных юнитов
+- `events/scripts.js` — для нарративных скриптов
+
+```javascript
+import { createUnit } from '../core/unit-factory.js';
+const unit = createUnit(state, UNIT_CLASS.WORKER, UNIT_SEX.MALE, UNIT_AGE.ADULT);
+```
+
 ---
 
 ## Порядок систем в тике
@@ -193,14 +213,15 @@ unit.task = TASK_TYPE.GATHER;
 
 ```
 1. input-queue    ← применить действия игрока (атомарно, до всего)
-2. resources      ← добыча и потребление
-3. units          ← старение, задачи, лечение
-4. buildings      ← строительство, таймеры
-5. population     ← пары, рождаемость
-6. waves          ← таймер волн, бой
-7. happiness      ← подсчёт и последствия
-8. scripts        ← проверка нарративных триггеров
-9. renderer       ← перерисовка если dirty === true
+2. time-manager   ← обновить игровое время (день, час, минута)
+3. resources      ← добыча и потребление
+4. units          ← старение, задачи, лечение
+5. buildings      ← строительство, таймеры
+6. population     ← пары, рождаемость
+7. waves          ← таймер волн, бой
+8. happiness      ← подсчёт и последствия
+9. scripts        ← проверка нарративных триггеров
+10. renderer      ← перерисовка если dirty === true
 ```
 
 Порядок не произвольный. `resources` идёт до `units` потому что юниты должны работать с уже обновлёнными ресурсами. `happiness` идёт после всего потому что считается на основе результатов всех систем.
@@ -214,6 +235,24 @@ unit.task = TASK_TYPE.GATHER;
 3. Добавить вызов в `core/loop.js` в правильном месте по порядку
 4. Импортировать только `gameState`, `constants`, `utils`
 5. Обновить этот документ
+
+---
+
+## Как добавлять новые HUD панели
+
+1. Создать `ui/hud/новая-панель.js`
+2. Экспортировать функцию `updateПанельPanel(state, elements)`
+3. Импортировать в `ui/hud/index.js`
+4. Вызвать в функции `updateHUD()`
+
+```javascript
+// ui/hud/new-panel.js
+export function updateNewPanel(state, elements) {
+  if (elements.newElement) {
+    elements.newElement.textContent = state.newData;
+  }
+}
+```
 
 ---
 

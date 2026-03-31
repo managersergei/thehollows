@@ -6,6 +6,7 @@
 import { GameClock }   from './clock.js';
 import { gameState }   from './state.js';
 import { inputQueue }  from './input-queue.js';
+import { updateGameTime } from './time-manager.js';
 import { save }       from '../utils/save.js';
 import { setTick }     from '../utils/logger.js';
 import { log }         from '../utils/logger.js';
@@ -22,7 +23,7 @@ import { updateUnits }         from '../systems/units.js';
 // import { updateLaws }          from '../systems/laws.js';
 import { checkScripts }        from '../events/scripts.js';
 // import { render }              from '../ui/renderer.js';
-import { updateHUD }            from '../ui/hud.js';
+import { updateHUD }            from '../ui/hud/index.js';
 
 export class GameLoop {
   constructor(config) {
@@ -93,17 +94,7 @@ export class GameLoop {
     setTick(gameState.tick);
 
     // Обновить игровое время: 1 тик = 1 минута
-    let timeChanged = false;
-    gameState.time.minute += 1;
-    if (gameState.time.minute >= 60) {
-      gameState.time.minute = 0;
-      gameState.time.hour += 1;
-    }
-    if (gameState.time.hour >= 24) {
-      gameState.time.hour = 0;
-      gameState.time.day += 1;
-    }
-    timeChanged = true;
+    updateGameTime(gameState);
 
     // ── Порядок систем (строго!) ──────────────────────
     // 1. Действия игрока — применяются первыми, атомарно
@@ -121,9 +112,9 @@ export class GameLoop {
     // updateHappiness(gameState, deltaMs);
     checkScripts(gameState);
 
-    // 9. Обновление HUD — когда изменилось время или dirty
-    if (timeChanged || gameState.dirty) {
-      updateHUD(gameState, this.clock.speedMultiplier);
+    // 9. Обновление HUD — время меняется каждый тик
+    updateHUD(gameState, this.clock.speedMultiplier);
+    if (gameState.dirty) {
       gameState.dirty = false;
     }
 

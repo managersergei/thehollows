@@ -9,9 +9,8 @@
 
 import { log } from '../utils/logger.js';
 import { gameEvents } from './game-events.js';
-import { GAME_EVENT, UNIT_STATUS, UNIT_AGE, UNIT_CLASS } from '../utils/constants.js';
-// НЕ импортируем spawnUnit — он требует gameState!
-// Вместо этого функции принимают state как параметр
+import { GAME_EVENT, UNIT_STATUS, UNIT_AGE, UNIT_CLASS, UNIT_SEX } from '../utils/constants.js';
+import { createUnit, generateUnitId } from '../core/unit-factory.js';
 
 let _scripts     = [];   // загружается из data/events.json
 let _gameState   = null; // передаётся при каждом тике
@@ -120,39 +119,26 @@ function _executeAction(script) {
   }
 }
 
-// ── Вспомогательная функция для спавна юнита ───────────
-// Создаёт юнита напрямую без импорта systems/units.js (чтобы избежать ошибки gameState is not defined)
+// ── Спавн юнита через factory ───────────────────────────
 function _spawnUnitDirect(unitClass = 'worker') {
-  // Определяем класс (используем импортированные константы)
-  let cls = UNIT_CLASS.WORKER;
-  if (unitClass === 'soldier') cls = UNIT_CLASS.SOLDIER;
-  else if (unitClass === 'engineer') cls = UNIT_CLASS.ENGINEER;
-  else if (unitClass === 'hunter') cls = UNIT_CLASS.HUNTER;
-  else if (unitClass === 'farmer') cls = UNIT_CLASS.FARMER;
-  
-  // Случайный пол
-  const sex = Math.random() < 0.5 ? 'male' : 'female';
-  
-  // Генерируем ID
-  _gameState.nextUnitId++;
-  const unitId = `unit_${String(_gameState.nextUnitId).padStart(3, '0')}`;
-  
-  // Создаём юнита
-  const unit = {
-    id: unitId,
-    class: cls,
-    sex: sex,
-    age: UNIT_AGE.ADULT,
-    status: UNIT_STATUS.IDLE,
-    task: null,
-    hp: 100,
-    maxHp: 100,
-    buildingId: null,
-    gathering: { spotId: null, rate: 1 },
+  // Определяем класс из строки
+  const classMap = {
+    soldier:  UNIT_CLASS.SOLDIER,
+    engineer: UNIT_CLASS.ENGINEER,
+    hunter:   UNIT_CLASS.HUNTER,
+    farmer:   UNIT_CLASS.FARMER,
+    worker:   UNIT_CLASS.WORKER,
   };
-  
+  const cls = classMap[unitClass] || UNIT_CLASS.WORKER;
+
+  // Случайный пол
+  const sex = Math.random() < 0.5 ? UNIT_SEX.MALE : UNIT_SEX.FEMALE;
+
+  // Создаём юнита через factory
+  const unit = createUnit(_gameState, cls, sex, UNIT_AGE.ADULT);
+
   _gameState.units.push(unit);
   gameEvents.emit('unit_born', { unitId: unit.id, class: unit.class });
-  
+
   log.info('scripts', `Спавн юнита ${unit.id} (класс: ${unit.class})`);
 }

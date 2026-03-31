@@ -12,7 +12,7 @@ import { log }            from './utils/logger.js';
 import { loadScripts }     from './events/scripts.js';
 import { spawnStartingUnits } from './systems/units.js';
 import { initResourceSpots, setGatheringConfig } from './systems/resources.js';
-import { updateHUD } from './ui/hud.js';
+import { updateHUD } from './ui/hud/index.js';
 
 // ── Загрузка данных ────────────────────────────────────
 
