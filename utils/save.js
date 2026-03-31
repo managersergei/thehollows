@@ -74,7 +74,28 @@ function validateState(state) {
     return false;
   }
   
+  // Пересчитать nextUnitId чтобы избежать дублирования ID
+  recalcNextUnitId(state);
+  
   return true;
+}
+
+// Пересчёт nextUnitId при загрузке сохранения
+// ID юнитов формата "unit_001" — берём максимальный номер и +1
+function recalcNextUnitId(state) {
+  if (!state.units || state.units.length === 0) {
+    state.nextUnitId = 0;
+    return;
+  }
+  
+  const maxId = Math.max(...state.units.map(u => {
+    const parts = u.id.split('_');
+    const num = parseInt(parts[parts.length - 1], 10);
+    return isNaN(num) ? 0 : num;
+  }));
+  
+  state.nextUnitId = maxId + 1;
+  log.debug('save', `nextUnitId пересчитан: ${state.nextUnitId}`);
 }
 
 export function deleteSave() {

@@ -92,23 +92,23 @@ async function main() {
     // Спавн начальных юнитов
     spawnStartingUnits(gameState);
 
-    // Первоначальное обновление HUD
-    updateHUD(gameState, 1);
-
-    // Инициализация системы ресурсов
+    // Инициализация системы ресурсов (ДО скриптов!)
     if (data.resourceSpots && data.resourceSpots.spots) {
       initResourceSpots(gameState, data.resourceSpots);
     }
     
-    // Инициализация конфига gathering
+    // Инициализация конфига gathering (ДО скриптов!)
     setGatheringConfig(data.config);
 
-    // Загрузить нарративные скрипты
+    // Загрузить нарративные скрипты (ПОСЛЕ инициализации ресурсов!)
     if (data.events && data.events.length > 0) {
       loadScripts(data.events);
     } else {
       loadScripts(jsonData.events || []);
     }
+
+    // Первоначальное обновление HUD
+    updateHUD(gameState, 1);
 
     // Запустить игровой цикл
     const loop = new GameLoop(data.config);

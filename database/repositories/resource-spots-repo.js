@@ -32,24 +32,6 @@ export class ResourceSpotsRepository {
   }
 
   /**
-   * Получить точку по типу ресурса
-   * @param {string} resourceType
-   * @returns {Promise<Object[]>}
-   */
-  async getByType(resourceType) {
-    return this.db.getAllFromIndex(this.storeName, 'type', resourceType);
-  }
-
-  /**
-   * Получить доступные точки (не требуют технологий)
-   * @returns {Promise<Object[]>}
-   */
-  async getAvailable() {
-    const all = await this.db.getAll(this.storeName);
-    return all.filter(e => !e.requiresTech);
-  }
-
-  /**
    * Получить точку по ID
    * @param {string} spotId
    * @returns {Promise<Object|null>}

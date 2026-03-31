@@ -56,11 +56,16 @@ function consumeResources(state, deltaMs) {
   const aliveUnits = getAliveUnits(state);
   if (aliveUnits.length === 0) return;
   
+  // Нормализация по deltaMs для корректной работы при ускорении игры
+  // Базовый tickRate = 1000ms, deltaMs может быть меньше или больше
+  const baseTickMs = config.tick_rate_ms || 1000;
+  const deltaMultiplier = deltaMs / baseTickMs;
+  
   const foodPerTick = config.food_per_unit_per_tick || 0.05;
   const waterPerTick = config.water_per_unit_per_tick || 0.04;
   
-  const totalFood = foodPerTick * aliveUnits.length;
-  const totalWater = waterPerTick * aliveUnits.length;
+  const totalFood = foodPerTick * aliveUnits.length * deltaMultiplier;
+  const totalWater = waterPerTick * aliveUnits.length * deltaMultiplier;
   
   // Уменьшаем ресурсы
   state.resources.food.amount = Math.max(0, state.resources.food.amount - totalFood);
