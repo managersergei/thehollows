@@ -5,6 +5,7 @@
 import { gameState } from './state.js';
 import { getTileConfig } from './tile-map.js';
 import { log } from '../utils/logger.js';
+import { renderMap } from '../ui/map/renderer.js';
 
 // Шаг камеры в пикселях за одно нажатие
 const CAMERA_STEP = 50;
@@ -104,4 +105,7 @@ export function handleArrowKey(direction) {
     default:
       log.warn('camera', `Неизвестное направление: ${direction}`);
   }
+
+  // Перерисовать карту сразу (работает даже на паузе)
+  renderMap();
 }
