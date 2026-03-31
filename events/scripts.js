@@ -9,8 +9,9 @@
 
 import { log } from '../utils/logger.js';
 import { gameEvents } from './game-events.js';
-import { GAME_EVENT } from '../utils/constants.js';
-import { spawnUnit } from '../systems/units.js';
+import { GAME_EVENT, UNIT_STATUS, UNIT_AGE, UNIT_CLASS } from '../utils/constants.js';
+// НЕ импортируем spawnUnit — он требует gameState!
+// Вместо этого функции принимают state как параметр
 
 let _scripts     = [];   // загружается из data/events.json
 let _gameState   = null; // передаётся при каждом тике
@@ -82,8 +83,9 @@ function _executeAction(script) {
     // Добавить юнита: { type: 'spawn_unit', unitClass: 'engineer' }
     case 'spawn_unit':
       _gameState.dirty = true;
-      // Вызываем spawnUnit напрямую (не через events чтобы избежать цикла)
-      spawnUnit(action.unitClass);
+      // Создаём юнита напрямую, без импорта spawnUnit (чтобы избежать циклической зависимости)
+      // spawnUnit требует state как параметр
+      _spawnUnitDirect(action.unitClass);
       log.info('scripts', `Запрошен спавн юнита: ${action.unitClass}`);
       break;
 
@@ -116,4 +118,41 @@ function _executeAction(script) {
     default:
       log.warn('scripts', `Неизвестный тип действия: ${action.type}`);
   }
+}
+
+// ── Вспомогательная функция для спавна юнита ───────────
+// Создаёт юнита напрямую без импорта systems/units.js (чтобы избежать ошибки gameState is not defined)
+function _spawnUnitDirect(unitClass = 'worker') {
+  // Определяем класс (используем импортированные константы)
+  let cls = UNIT_CLASS.WORKER;
+  if (unitClass === 'soldier') cls = UNIT_CLASS.SOLDIER;
+  else if (unitClass === 'engineer') cls = UNIT_CLASS.ENGINEER;
+  else if (unitClass === 'hunter') cls = UNIT_CLASS.HUNTER;
+  else if (unitClass === 'farmer') cls = UNIT_CLASS.FARMER;
+  
+  // Случайный пол
+  const sex = Math.random() < 0.5 ? 'male' : 'female';
+  
+  // Генерируем ID
+  _gameState.nextUnitId++;
+  const unitId = `unit_${String(_gameState.nextUnitId).padStart(3, '0')}`;
+  
+  // Создаём юнита
+  const unit = {
+    id: unitId,
+    class: cls,
+    sex: sex,
+    age: UNIT_AGE.ADULT,
+    status: UNIT_STATUS.IDLE,
+    task: null,
+    hp: 100,
+    maxHp: 100,
+    buildingId: null,
+    gathering: { spotId: null, rate: 1 },
+  };
+  
+  _gameState.units.push(unit);
+  gameEvents.emit('unit_born', { unitId: unit.id, class: unit.class });
+  
+  log.info('scripts', `Спавн юнита ${unit.id} (класс: ${unit.class})`);
 }

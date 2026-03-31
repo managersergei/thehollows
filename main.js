@@ -2,7 +2,7 @@
 // Точка входа. Две задачи: загрузить данные, запустить игру.
 // Никакой игровой логики здесь.
 
-import { initState }      from './core/state.js';
+import { initState, gameState } from './core/state.js';
 import { GameLoop }       from './core/loop.js';
 import { validateAllData } from './core/validator.js';
 import { setupErrorHandler } from './core/error-handler.js';
@@ -12,6 +12,7 @@ import { log }            from './utils/logger.js';
 import { loadScripts }     from './events/scripts.js';
 import { spawnStartingUnits } from './systems/units.js';
 import { initResourceSpots, setGatheringConfig } from './systems/resources.js';
+import { updateHUD } from './ui/hud.js';
 
 // ── Загрузка данных ────────────────────────────────────
 
@@ -53,11 +54,14 @@ async function main() {
     log.info('main', 'gameState инициализирован');
 
     // Спавн начальных юнитов
-    spawnStartingUnits();
+    spawnStartingUnits(gameState);
+
+    // Первоначальное обновление HUD
+    updateHUD(gameState, 1);
 
     // Инициализация системы ресурсов
     if (data.resourceSpots) {
-      initResourceSpots(data.resourceSpots);
+      initResourceSpots(gameState, data.resourceSpots);
     }
     if (data.config.gathering) {
       setGatheringConfig(data.config);

@@ -104,7 +104,9 @@ export function createInitialState(config) {
 
 // gameState — живёт здесь, экспортируется во все системы.
 // Инициализируется в main.js после загрузки конфига.
-export let gameState = null;
+// НАЧАЛЬНОЕ ЗНАЧЕНИЕ: {} (пустой объект) чтобы избежать ошибки "gameState is not defined"
+// при импорте модуля до вызова initState()
+export let gameState = {};
 
 export function initState(config) {
   gameState = createInitialState(config);

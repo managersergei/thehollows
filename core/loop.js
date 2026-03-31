@@ -22,6 +22,7 @@ import { updateUnits }         from '../systems/units.js';
 // import { updateLaws }          from '../systems/laws.js';
 import { checkScripts }        from '../events/scripts.js';
 // import { render }              from '../ui/renderer.js';
+import { updateHUD }            from '../ui/hud.js';
 
 export class GameLoop {
   constructor(config) {
@@ -29,6 +30,7 @@ export class GameLoop {
     this._timer   = null;
     this._running = false;
     this._autoSaveTicks = config.auto_save_ticks || 300;
+    this._speed   = 1;
   }
 
   // ── Запуск / остановка ────────────────────────────────
@@ -90,6 +92,19 @@ export class GameLoop {
     gameState.tick++;
     setTick(gameState.tick);
 
+    // Обновить игровое время: 1 тик = 1 минута
+    let timeChanged = false;
+    gameState.time.minute += 1;
+    if (gameState.time.minute >= 60) {
+      gameState.time.minute = 0;
+      gameState.time.hour += 1;
+    }
+    if (gameState.time.hour >= 24) {
+      gameState.time.hour = 0;
+      gameState.time.day += 1;
+    }
+    timeChanged = true;
+
     // ── Порядок систем (строго!) ──────────────────────
     // 1. Действия игрока — применяются первыми, атомарно
     const actions = inputQueue.flush();
@@ -106,11 +121,11 @@ export class GameLoop {
     // updateHappiness(gameState, deltaMs);
     checkScripts(gameState);
 
-    // 9. Рендер — только если что-то изменилось
-    // if (gameState.dirty) {
-    //   render(gameState);
-    //   gameState.dirty = false;
-    // }
+    // 9. Обновление HUD — когда изменилось время или dirty
+    if (timeChanged || gameState.dirty) {
+      updateHUD(gameState, this.clock.speedMultiplier);
+      gameState.dirty = false;
+    }
 
     // Временный вывод в консоль пока нет renderer
     if (gameState.tick % 10 === 0) {

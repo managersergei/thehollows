@@ -1,19 +1,19 @@
 // systems/resources.js
 // Система добычи и потребления ресурсов.
 // Порядок в loop.js: после input-queue, до units.
+// ВАЖНО: НЕ импортируем gameState! Получаем как параметр.
 
-import { gameState } from '../core/state.js';
 import { UNIT_STATUS, UNIT_AGE, GATHER_STATUS, SPOT_STATUS } from '../utils/constants.js';
 import { log } from '../utils/logger.js';
 
 // Кэш конфига gathering (заполняется при инициализации)
 let gatheringConfig = null;
 
-// Инициализация resourceSpots из загруженного JSON
-export function initResourceSpots(spotsConfig) {
+// Инициализация resourceSpots из загруженного JSON (принимает state)
+export function initResourceSpots(state, spotsConfig) {
   if (!spotsConfig || !spotsConfig.spots) return;
   
-  gameState.resourceSpots = spotsConfig.spots.map(spot => ({
+  state.resourceSpots = spotsConfig.spots.map(spot => ({
     id:         spot.id,
     type:       spot.type,
     name:       spot.name,
@@ -25,7 +25,7 @@ export function initResourceSpots(spotsConfig) {
     requiresTech: spot.requiresTech || null,
   }));
   
-  log.info('resources', `Загружено ${gameState.resourceSpots.length} точек ресурсов`);
+  log.info('resources', `Загружено ${state.resourceSpots.length} точек ресурсов`);
 }
 
 // Установить конфиг gathering (вызывается из main.js)
@@ -33,27 +33,27 @@ export function setGatheringConfig(config) {
   gatheringConfig = config;
 }
 
-// Получить всех живых юнитов
-function getAliveUnits() {
-  return gameState.units.filter(u => u.status !== UNIT_STATUS.DEAD);
+// Получить всех живых юнитов (принимает state)
+function getAliveUnits(state) {
+  return state.units.filter(u => u.status !== UNIT_STATUS.DEAD);
 }
 
-// Добавить ресурс с проверкой лимита
-function addResource(type, amount) {
-  const resource = gameState.resources[type];
+// Добавить ресурс с проверкой лимита (принимает state)
+function addResource(state, type, amount) {
+  const resource = state.resources[type];
   if (!resource) return 0;
   
   const prevAmount = resource.amount;
   resource.amount = Math.min(resource.amount + amount, resource.max);
-  return resource.amount - prevAmount; // возвращает реально добавленное
+  return resource.amount - prevAmount;
 }
 
-// Потребление ресурсов: каждый живой юнит ест и пьёт
-function consumeResources(deltaMs) {
+// Потребление ресурсов: каждый живой юнит ест и пьёт (принимает state)
+function consumeResources(state, deltaMs) {
   const config = gatheringConfig;
   if (!config) return;
   
-  const aliveUnits = getAliveUnits();
+  const aliveUnits = getAliveUnits(state);
   if (aliveUnits.length === 0) return;
   
   const foodPerTick = config.food_per_unit_per_tick || 0.05;
@@ -63,14 +63,14 @@ function consumeResources(deltaMs) {
   const totalWater = waterPerTick * aliveUnits.length;
   
   // Уменьшаем ресурсы
-  gameState.resources.food.amount = Math.max(0, gameState.resources.food.amount - totalFood);
-  gameState.resources.water.amount = Math.max(0, gameState.resources.water.amount - totalWater);
+  state.resources.food.amount = Math.max(0, state.resources.food.amount - totalFood);
+  state.resources.water.amount = Math.max(0, state.resources.water.amount - totalWater);
   
-  // Проверка на нехватку — логируем
-  if (gameState.resources.food.amount === 0) {
+  // Проверка на нехватку
+  if (state.resources.food.amount === 0) {
     log.warn('resources', 'Еда закончилась!');
   }
-  if (gameState.resources.water.amount === 0) {
+  if (state.resources.water.amount === 0) {
     log.warn('resources', 'Вода закончилась!');
   }
 }
@@ -80,11 +80,8 @@ function calculateGatherRate(unit, spot) {
   if (!gatheringConfig) return spot.baseRate;
   
   let rate = spot.baseRate;
-  
-  // Базовый модификатор
   rate *= gatheringConfig.base_rate || 1;
   
-  // Модификатор за возраст (ветеран)
   if (unit.age === UNIT_AGE.VETERAN) {
     rate *= gatheringConfig.veteran_multiplier || 1.5;
   }
@@ -92,20 +89,19 @@ function calculateGatherRate(unit, spot) {
   return rate;
 }
 
-// Обработка добычи: юниты на точках генерируют ресурсы
-function processGathering() {
+// Обработка добычи (принимает state)
+function processGathering(state) {
   const config = gatheringConfig;
   if (!config) return;
   
-  for (const spot of gameState.resourceSpots) {
+  for (const spot of state.resourceSpots) {
     if (spot.status === SPOT_STATUS.DEPLETED) continue;
     if (spot.workers.length === 0) continue;
     
-    // Подсчёт общего количества добытого
     let totalGathered = 0;
     
     for (const unitId of spot.workers) {
-      const unit = gameState.units.find(u => u.id === unitId);
+      const unit = state.units.find(u => u.id === unitId);
       if (!unit || unit.status === UNIT_STATUS.DEAD) continue;
       
       const rate = calculateGatherRate(unit, spot);
@@ -113,26 +109,22 @@ function processGathering() {
       totalGathered += gathered;
       spot.remaining -= gathered;
       
-      // Обновляем статус добычи в юните
       if (unit.gathering) {
         unit.gathering.rate = rate;
       }
     }
     
-    // Добавляем ресурс в хранилище
     if (totalGathered > 0) {
-      addResource(spot.type, totalGathered);
+      addResource(state, spot.type, totalGathered);
     }
     
-    // Проверка на истощение
     if (spot.remaining <= 0) {
       spot.status = SPOT_STATUS.DEPLETED;
       spot.remaining = 0;
       log.info('resources', `Точка ${spot.name} истощена`);
       
-      // Освобождаем рабочих
       for (const unitId of spot.workers) {
-        const unit = gameState.units.find(u => u.id === unitId);
+        const unit = state.units.find(u => u.id === unitId);
         if (unit) {
           unit.status = UNIT_STATUS.IDLE;
           if (unit.gathering) {
@@ -145,10 +137,10 @@ function processGathering() {
   }
 }
 
-// Назначить юнита на точку ресурсов
-export function assignWorkerToSpot(unitId, spotId) {
-  const unit = gameState.units.find(u => u.id === unitId);
-  const spot = gameState.resourceSpots.find(s => s.id === spotId);
+// Назначить юнита на точку ресурсов (принимает state)
+export function assignWorkerToSpot(state, unitId, spotId) {
+  const unit = state.units.find(u => u.id === unitId);
+  const spot = state.resourceSpots.find(s => s.id === spotId);
   
   if (!unit || !spot) {
     log.warn('resources', `Не удалось назначить: unit=${unitId}, spot=${spotId}`);
@@ -164,27 +156,25 @@ export function assignWorkerToSpot(unitId, spotId) {
     unit.gathering = { spotId: null, rate: spot.baseRate };
   }
   
-  // Если уже работает где-то — сначала убрать
   if (unit.gathering.spotId) {
-    unassignWorkerFromSpot(unitId);
+    unassignWorkerFromSpot(state, unitId);
   }
   
-  // Назначаем
   spot.workers.push(unitId);
   unit.gathering.spotId = spotId;
   unit.status = UNIT_STATUS.WORKING;
   
   log.debug('resources', `Юнит ${unitId} назначен на ${spot.name}`);
-  gameState.dirty = true;
+  state.dirty = true;
   return true;
 }
 
-// Убрать юнита с точки ресурсов
-export function unassignWorkerFromSpot(unitId) {
-  const unit = gameState.units.find(u => u.id === unitId);
+// Убрать юнита с точки ресурсов (принимает state)
+export function unassignWorkerFromSpot(state, unitId) {
+  const unit = state.units.find(u => u.id === unitId);
   if (!unit || !unit.gathering || !unit.gathering.spotId) return false;
   
-  const spot = gameState.resourceSpots.find(s => s.id === unit.gathering.spotId);
+  const spot = state.resourceSpots.find(s => s.id === unit.gathering.spotId);
   if (spot) {
     spot.workers = spot.workers.filter(id => id !== unitId);
   }
@@ -193,18 +183,17 @@ export function unassignWorkerFromSpot(unitId) {
   unit.status = UNIT_STATUS.IDLE;
   
   log.debug('resources', `Юнит ${unitId} снят с работы`);
-  gameState.dirty = true;
+  state.dirty = true;
   return true;
 }
 
-// Получить информацию о точке ресурсов для UI
-export function getSpotInfo(spotId) {
-  const spot = gameState.resourceSpots.find(s => s.id === spotId);
+// Получить информацию о точке ресурсов для UI (принимает state)
+export function getSpotInfo(state, spotId) {
+  const spot = state.resourceSpots.find(s => s.id === spotId);
   if (!spot) return null;
   
-  // Собрать информацию о рабочих
   const workersInfo = spot.workers.map(unitId => {
-    const unit = gameState.units.find(u => u.id === unitId);
+    const unit = state.units.find(u => u.id === unitId);
     if (!unit) return null;
     
     return {
@@ -216,7 +205,6 @@ export function getSpotInfo(spotId) {
     };
   }).filter(Boolean);
   
-  // Подсчёт общей скорости добычи
   const totalRate = workersInfo.reduce((sum, w) => sum + w.rate, 0);
   
   return {
@@ -235,13 +223,7 @@ export function getSpotInfo(spotId) {
 }
 
 // Главная функция тика — вызывается из loop.js
-export function updateResources(gameStateRef, deltaMs) {
-  // Потребление: каждый живой юнит ест и пьёт
-  consumeResources(deltaMs);
-  
-  // Добыча: рабочие на точках генерируют ресурсы
-  processGathering();
-  
-  // Если изменились ресурсы — пометить для перерисовки
-  // (dirty флаг уже выставляется в addResource/assignWorkerToSpot)
+export function updateResources(state, deltaMs) {
+  consumeResources(state, deltaMs);
+  processGathering(state);
 }

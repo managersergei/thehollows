@@ -48,7 +48,7 @@ the-hollows/
 │
 ├── ui/                   ← только читает gameState, никогда не пишет
 │   ├── renderer.js       ← dirty-check, делегирование (Фаза 1)
-│   ├── hud.js            ← все цифры на экране (Фаза 1)
+│   ├── hud.js            ← все цифры на экране ✅ (Фаза 1)
 │   ├── dev-overlay.js    ← таблица state по клавише D (Фаза 1)
 │   ├── map/
 │   │   ├── settlement.js ← локальная карта поселения (Фаза 2)
@@ -62,6 +62,46 @@ the-hollows/
 │   ├── logger.js         ← уровни логов с форматированием ✅
 │   └── save.js           ← сериализация / восстановление gameState ✅
 ```
+
+---
+
+## Инициализация gameState
+
+### Почему это важно
+
+ES модули выполняются в момент импорта (до вызова функций). Поэтому `gameState` должен быть:
+- Импортирован во всех файлах которые его используют
+- Инициализирован ДО первого использования
+
+### Порядок в main.js
+
+```javascript
+// 1. Импортировать gameState (он будет пустым объектом {})
+import { gameState, initState } from './core/state.js';
+
+// 2. Загрузить данные
+const data = await loadAllData();
+
+// 3. Инициализировать state (теперь gameState заполнен)
+initState(data.config);
+
+// 4. Теперь все функции могут использовать gameState
+spawnStartingUnits(gameState);
+updateHUD(gameState, 1);
+```
+
+### Главное правило
+
+**Любой файл который использует gameState — должен его импортировать.** Это касается и main.js.
+
+### Почему gameState начинается с {}
+
+В `core/state.js`:
+```javascript
+export let gameState = {}; // не null!
+```
+
+Это позволяет импортировать `gameState` без ошибки "is not defined". При вызове `initState()` объект заполняется правильными данными.
 
 ---
 

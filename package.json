@@ -1,0 +1,12 @@
+{
+  "name": "the-hollows",
+  "version": "0.1.0",
+  "description": "Градостроительная стратегия",
+  "type": "module",
+  "scripts": {
+    "start": "npx http-server -p 8080 -c-1",
+    "dev": "npx http-server -p 8080 -c-1 --open"
+  },
+  "keywords": ["game", "strategy"],
+  "license": "MIT"
+}

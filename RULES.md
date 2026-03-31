@@ -53,3 +53,33 @@
 - unit tests для core/utils функций
 - node-based (не browser)
 - Запускать перед коммитом
+
+## Запуск игры
+
+### Обязательно через HTTP сервер
+ES модули не работают через `file://` — нужен локальный сервер.
+
+```bash
+npm start     # запускает сервер на http://localhost:8080
+npm run dev   # запускает и открывает браузер автоматически
+```
+
+## UI и State
+
+### UI НЕ импортирует gameState напрямую
+Модули в `ui/` получают state как параметр функций, а не через import.
+
+```javascript
+// ПРАВИЛЬНО — ui/hud.js
+export function updateHUD(state) {
+  state.resources.food.amount; // используем переданный параметр
+}
+
+// НЕПРАВИЛЬНО — ui/hud.js
+import { gameState } from '../core/state.js'; // ЗАПРЕЩЕНО!
+function updateHUD() {
+  gameState.resources.food.amount; // использует глобальную переменную
+}
+```
+
+**Почему:** ES модули выполняются при импорте, ДО вызова main(). Если ui/ импортирует gameState — он будет null в момент загрузки.
