@@ -1,0 +1,46 @@
+{
+  "spots": [
+    {
+      "id": "forest_north",
+      "type": "wood",
+      "name": "Лес к северу",
+      "totalAmount": 500,
+      "baseRate": 1,
+      "available": true
+    },
+    {
+      "id": "river_east",
+      "type": "water",
+      "name": "Река восточная",
+      "totalAmount": 300,
+      "baseRate": 2,
+      "available": true
+    },
+    {
+      "id": "hunting_grounds",
+      "type": "food",
+      "name": "Охотничьи угодья",
+      "totalAmount": 200,
+      "baseRate": 1,
+      "available": true
+    },
+    {
+      "id": "mine_west",
+      "type": "ore",
+      "name": "Западный рудник",
+      "totalAmount": 400,
+      "baseRate": 0.5,
+      "requiresTech": "mining",
+      "available": false
+    },
+    {
+      "id": "coal_south",
+      "type": "coal",
+      "name": "Южная шахта",
+      "totalAmount": 300,
+      "baseRate": 0.5,
+      "requiresTech": "coal_mining",
+      "available": false
+    }
+  ]
+}

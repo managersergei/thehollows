@@ -1,0 +1,45 @@
+[
+  {
+    "id": "engineer_from_forest",
+    "description": "Инженер выходит из леса когда накоплено 50% ресурсов для админ центра",
+    "active": true,
+    "once": true,
+    "condition": {
+      "type": "resource_gte",
+      "resource": "wood",
+      "value": 15
+    },
+    "action": {
+      "type": "spawn_unit",
+      "unitClass": "engineer"
+    }
+  },
+  {
+    "id": "unlock_building_ui",
+    "description": "Разблокировать интерфейс строительства когда появился инженер",
+    "active": true,
+    "once": true,
+    "condition": {
+      "type": "unit_count_gte",
+      "value": 6
+    },
+    "action": {
+      "type": "unlock_ui",
+      "panel": "buildingPanelUnlocked"
+    }
+  },
+  {
+    "id": "first_day_message",
+    "description": "Приветственное сообщение в первый день",
+    "active": true,
+    "once": true,
+    "condition": {
+      "type": "tick_gte",
+      "value": 1
+    },
+    "action": {
+      "type": "show_message",
+      "text": "Снова новое место. Нужно собрать ресурсы и построить что-то настоящее."
+    }
+  }
+]
