@@ -93,35 +93,12 @@ async function main() {
       setUnitsData(data.unitsData);
     }
 
-    // Спавн начальных юнитов
-    spawnStartingUnits(gameState);
-
-    // Инициализация системы ресурсов (ДО скриптов!)
-    if (data.resourceSpots && data.resourceSpots.spots) {
-      initResourceSpots(gameState, data.resourceSpots);
-    }
-    
-    // Инициализация конфига gathering (ДО скриптов!)
-    setGatheringConfig(data.config);
-    
-    // Инициализация конфига старения
-    setAgingConfig(data.config.aging || {});
-
-    // Загрузить нарративные скрипты (ПОСЛЕ инициализации ресурсов!)
-    if (data.events && data.events.length > 0) {
-      loadScripts(data.events);
-    } else {
-      loadScripts(jsonData.events || []);
-    }
-
-    // ── Инициализация карты ───────────────────────────────
-    // Загрузить конфиг карты
+    // ── Инициализация карты (ДО спавна юнитов!) ─────────────────
     let mapConfig = null;
     try {
-      const mapData = await loadJSON('./data/map.json');
-      mapConfig = mapData;
+      mapConfig = await loadJSON('./data/map.json');
       
-      // Инициализировать tile-map утилиты
+      // Инициализировать tile-map утилиты (нужно для позиционирования юнитов!)
       initTileMap(mapConfig);
       
       // Сохранить конфиг в gameState
@@ -147,6 +124,30 @@ async function main() {
       }
     } catch (err) {
       log.error('main', `Ошибка инициализации карты: ${err.message}`);
+    }
+
+    // Спавн начальных юнитов (ПОСЛЕ initTileMap чтобы получить правильные координаты!)
+    spawnStartingUnits(gameState);
+
+    // Перерисовать карту с юнитами
+    renderMap(gameState.tiles);
+
+    // Инициализация системы ресурсов (ДО скриптов!)
+    if (data.resourceSpots && data.resourceSpots.spots) {
+      initResourceSpots(gameState, data.resourceSpots);
+    }
+    
+    // Инициализация конфига gathering (ДО скриптов!)
+    setGatheringConfig(data.config);
+    
+    // Инициализация конфига старения
+    setAgingConfig(data.config.aging || {});
+
+    // Загрузить нарративные скрипты (ПОСЛЕ инициализации ресурсов!)
+    if (data.events && data.events.length > 0) {
+      loadScripts(data.events);
+    } else {
+      loadScripts(jsonData.events || []);
     }
 
     // Первоначальное обновление HUD
