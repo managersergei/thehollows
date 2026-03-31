@@ -1,4 +1,4 @@
-import initSqlJs from '../lib/sql.js/sql-wasm.js';
+import { initSqlJs } from '../lib/sql.js/sql-wasm.js';
 import { log } from '../utils/logger.js';
 
 let db = null;
