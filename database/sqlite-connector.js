@@ -1,4 +1,3 @@
-import { initSqlJs } from '../lib/sql.js/sql-wasm.js';
 import { log } from '../utils/logger.js';
 
 let db = null;
@@ -12,6 +11,10 @@ export async function initDatabase(schemaSql) {
   }
 
   log.info('database', 'Инициализация SQLite...');
+
+  // Динамический импорт sql.js (CommonJS модуль) через .default
+  const sqlJsModule = await import('../lib/sql.js/sql-wasm.js');
+  const initSqlJs = sqlJsModule.default;
 
   // Инициализировать sql.js из локальной папки
   SQL = await initSqlJs({
