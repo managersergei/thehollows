@@ -3,33 +3,33 @@ import { getDatabase } from '../db-connector.js';
 import { validateBuilding, validateBuildingSpot, validateBuildingUpgrade, validateBuildingUpgradeRequirement } from '../../core/validator.js';
 
 export const buildingsRepo = {
-  // === BUILDINGS ===
+  // === BUILDINGS (используем buildings_catalog) ===
   async getAllBuildings() {
     const db = await getDatabase();
-    return db.getAll('buildings');
+    return db.getAll('buildings_catalog');
   },
 
   async getBuildingById(id) {
     const db = await getDatabase();
-    return db.get('buildings', id);
+    return db.get('buildings_catalog', id);
   },
 
   async addBuilding(building) {
     const db = await getDatabase();
     const validated = validateBuilding(building);
-    await db.add('buildings', validated);
+    await db.add('buildings_catalog', validated);
     return validated;
   },
 
   async updateBuilding(id, updates) {
     const db = await getDatabase();
-    await db.put('buildings', { ...updates, id });
-    return db.get('buildings', id);
+    await db.put('buildings_catalog', { ...updates, id });
+    return db.get('buildings_catalog', id);
   },
 
   async deleteBuilding(id) {
     const db = await getDatabase();
-    await db.delete('buildings', id);
+    await db.delete('buildings_catalog', id);
   },
 
   // === BUILDING_SPOTS ===
@@ -139,7 +139,7 @@ export const buildingsRepo = {
   async transactionally(callback) {
     const db = await getDatabase();
     const tx = db.transaction([
-      'buildings', 'building_spots', 'building_upgrades', 'building_upgrade_requirements'
+      'buildings_catalog', 'building_spots', 'building_upgrades', 'building_upgrade_requirements'
     ]);
     try {
       await callback(tx);

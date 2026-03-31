@@ -75,10 +75,12 @@ the-hollows/
 │   ├── db-connector.js   ← подключение, openDB
 │   ├── seed.js           ← конвертация JSON → IndexedDB
 │   └── repositories/     ← паттерн Repository (async/await)
-│       ├── config-repo.js         ← доступ к config
-│       ├── unit-classes-repo.js   ← характеристики юнитов
-│       ├── resource-spots-repo.js  ← точки ресурсов
-│       └── game-events-repo.js    ← нарративные события
+│       ├── index.js              ← экспорт всех репозиториев
+│       ├── config-repo.js       ← доступ к config
+│       ├── unit-classes-repo.js ← характеристики юнитов
+│       ├── resource-spots-repo.js← точки ресурсов
+│       ├── game-events-repo.js  ← нарративные события
+│       └── buildings-repo.js    ← здания, улучшения, требования ✅ (Фаза 2)
 ```
 
 ---
@@ -230,6 +232,26 @@ const hp = unit.maxHp; // из unit-classes-repo
 
 **Исключение:** Fallback значения в репозиториях для защиты от ошибок.
 
+### 9. Валидаторы — зеркало хранилищ
+
+Перед использованием репозитория проверь:
+1. Какие таблицы созданы в `db-connector.js`
+2. Какие функции экспортирует `validator.js`
+3. Если репозиторий вызывает `validateXxx()` — функция должна существовать
+
+**Пример ошибки:**
+```javascript
+// buildings-repo.js импортирует:
+import { validateBuilding } from '../../core/validator.js';
+
+// Но validateBuilding не существует в validator.js
+// Результат: SyntaxError, модуль не загружается, IndexedDB не инициализируется
+```
+
+**Проверка перед созданием репозитория:**
+- [ ] Функция `validateXxx` существует в `validator.js`?
+- [ ] Таблица `'xxx'` создана в `db-connector.js`?
+
 ---
 
 ## Порядок систем в тике
@@ -334,6 +356,35 @@ const hp = unit.maxHp; // из unit-classes-repo
 ```
 
 Валидация: частично в `systems/resources.js` при инициализации
+
+### Валидаторы для Building System (v2)
+
+Функции в `core/validator.js` для валидации данных зданий:
+
+#### validateBuilding(building)
+Проверяет здание перед добавлением в IndexedDB:
+- `id` — обязательно, строка
+- `x`, `y` — обязательно, число
+- `name`, `category` — опционально, строка
+
+#### validateBuildingSpot(spot)
+Проверяет место постройки:
+- `id` — обязательно, строка
+- `x`, `y` — обязательно, число
+- `type`, `buildingId` — опционально, строка
+
+#### validateBuildingUpgrade(upgrade)
+Проверяет улучшение здания:
+- `id` — обязательно, строка
+- `buildingId` — опционально, строка
+- `tier` — обязательно, число
+- `effects` — опционально, массив
+
+#### validateBuildingUpgradeRequirement(req)
+Проверяет требование улучшения:
+- `id` — обязательно, строка
+- `upgradeId`, `type`, `resource` — опционально, строка
+- `amount` — обязательно, число
 
 ---
 
@@ -497,6 +548,65 @@ main.js
   actionParams: '{"class": "engineer"}'
 }
 ```
+
+#### buildings_catalog — справочник зданий (v2)
+```javascript
+{
+  id: 'admin_center',        // PRIMARY KEY
+  name: 'Центр управления',
+  category: 'center',
+  description: 'Управляет поселением...',
+  cost: { wood: 100 },
+  workers: 2,
+  buildTime: 50,
+  effects: ['unlocks_laws'],
+  unlockResearch: null,
+  upgrades: ['admin_center_2']
+}
+```
+
+#### building_spots — места для построек (v2)
+```javascript
+{
+  id: 'spot_01',              // PRIMARY KEY
+  x: 10,
+  y: 20,
+  type: 'buildable',         // 'buildable', 'occupied'
+  buildingId: null
+}
+```
+
+#### building_upgrades — улучшения зданий (v2)
+```javascript
+{
+  id: 'admin_center_2',      // PRIMARY KEY
+  buildingId: 'admin_center',
+  tier: 2,
+  effects: ['unlocks_laws_2', 'build_radius_2']
+}
+```
+
+#### building_upgrade_requirements — требования улучшений (v2)
+```javascript
+{
+  id: 'req_01',              // PRIMARY KEY
+  upgradeId: 'admin_center_2',
+  type: 'resource',          // 'resource', 'building', 'tech'
+  resource: 'wood',
+  amount: 200
+}
+```
+
+### Чеклист при добавлении нового хранилища
+
+При добавлении нового objectStore в IndexedDB:
+
+- [ ] Добавить `createObjectStore` в `db-connector.js` в функции `initDatabase()`
+- [ ] Добавить seed функцию в `database/seed.js` (если нужно заполнить данными)
+- [ ] Создать репозиторий в `database/repositories/`
+- [ ] **Добавить валидаторы в `core/validator.js`** (если репозиторий использует `validateXxx`)
+- [ ] Обновить этот документ в секции "Структура хранилищ"
+- [ ] Обновить структуру папок в начале документа
 
 ### Как добавить новый репозиторий
 

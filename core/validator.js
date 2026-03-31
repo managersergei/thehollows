@@ -114,3 +114,110 @@ export function validateAllData({ config, unitsData, buildings }) {
   if (buildings) validateBuildingsData(buildings);
   log.info('validator', 'Все конфиги валидны. Можно запускать игру.');
 }
+
+// ── Валидаторы для Building System ────────────────────
+
+/**
+ * Валидация здания (для добавления в БД)
+ * @param {Object} building
+ * @returns {Object} Валидированный объект
+ */
+export function validateBuilding(building) {
+  const ctx = 'validateBuilding';
+  
+  if (!building.id || typeof building.id !== 'string') {
+    throw new Error(`${ctx}: отсутствует или неверный id`);
+  }
+  if (typeof building.x !== 'number') {
+    throw new Error(`${ctx}: x должен быть числом`);
+  }
+  if (typeof building.y !== 'number') {
+    throw new Error(`${ctx}: y должен быть числом`);
+  }
+  if (building.name && typeof building.name !== 'string') {
+    throw new Error(`${ctx}: name должен быть строкой`);
+  }
+  if (building.category && typeof building.category !== 'string') {
+    throw new Error(`${ctx}: category должен быть строкой`);
+  }
+  
+  return building;
+}
+
+/**
+ * Валидация места постройки (building spot)
+ * @param {Object} spot
+ * @returns {Object} Валидированный объект
+ */
+export function validateBuildingSpot(spot) {
+  const ctx = 'validateBuildingSpot';
+  
+  if (!spot.id || typeof spot.id !== 'string') {
+    throw new Error(`${ctx}: отсутствует или неверный id`);
+  }
+  if (typeof spot.x !== 'number') {
+    throw new Error(`${ctx}: x должен быть числом`);
+  }
+  if (typeof spot.y !== 'number') {
+    throw new Error(`${ctx}: y должен быть числом`);
+  }
+  if (spot.type && typeof spot.type !== 'string') {
+    throw new Error(`${ctx}: type должен быть строкой`);
+  }
+  if (spot.buildingId && typeof spot.buildingId !== 'string') {
+    throw new Error(`${ctx}: buildingId должен быть строкой`);
+  }
+  
+  return spot;
+}
+
+/**
+ * Валидация улучшения здания (building upgrade)
+ * @param {Object} upgrade
+ * @returns {Object} Валидированный объект
+ */
+export function validateBuildingUpgrade(upgrade) {
+  const ctx = 'validateBuildingUpgrade';
+  
+  if (!upgrade.id || typeof upgrade.id !== 'string') {
+    throw new Error(`${ctx}: отсутствует или неверный id`);
+  }
+  if (upgrade.buildingId && typeof upgrade.buildingId !== 'string') {
+    throw new Error(`${ctx}: buildingId должен быть строкой`);
+  }
+  if (typeof upgrade.tier !== 'number') {
+    throw new Error(`${ctx}: tier должен быть числом`);
+  }
+  if (upgrade.effects && !Array.isArray(upgrade.effects)) {
+    throw new Error(`${ctx}: effects должен быть массивом`);
+  }
+  
+  return upgrade;
+}
+
+/**
+ * Валидация требования для улучшения здания
+ * @param {Object} req
+ * @returns {Object} Валидированный объект
+ */
+export function validateBuildingUpgradeRequirement(req) {
+  const ctx = 'validateBuildingUpgradeRequirement';
+  
+  if (!req.id || typeof req.id !== 'string') {
+    throw new Error(`${ctx}: отсутствует или неверный id`);
+  }
+  if (req.upgradeId && typeof req.upgradeId !== 'string') {
+    throw new Error(`${ctx}: upgradeId должен быть строкой`);
+  }
+  if (req.type && typeof req.type !== 'string') {
+    throw new Error(`${ctx}: type должен быть строкой`);
+  }
+  if (req.resource && typeof req.resource !== 'string') {
+    throw new Error(`${ctx}: resource должен быть строкой`);
+  }
+  if (typeof req.amount !== 'number') {
+    throw new Error(`${ctx}: amount должен быть числом`);
+  }
+  
+  return req;
+}
