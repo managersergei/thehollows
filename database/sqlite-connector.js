@@ -16,7 +16,7 @@ export async function initDatabase(schemaSql) {
   const sqlJsModule = await import('../lib/sql.js/sql-wasm.js');
   const initSqlJs = sqlJsModule.default;
 
-  // Инициализировать sql.js из локальной папки
+  // Инициализировать sql.js из локальной папки (initSqlJs возвращает Promise)
   SQL = await initSqlJs({
     locateFile: file => `./lib/sql.js/${file}`
   });
