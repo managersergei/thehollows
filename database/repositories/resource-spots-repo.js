@@ -1,50 +1,72 @@
 // database/repositories/resource-spots-repo.js
 // Репозиторий для работы с точками ресурсов.
 
-import { BaseRepository } from './base-repo.js';
-import { query } from '../sqlite-connector.js';
+import { getDatabase } from '../db-connector.js';
 
-export class ResourceSpotsRepository extends BaseRepository {
+export class ResourceSpotsRepository {
   constructor() {
-    super('resource_spots');
+    /** @type {string} */
+    this.storeName = 'resourceSpots';
   }
 
-  // Получить все точки ресурсов в формате для resources.js
-  getAllForInit() {
-    const results = query('SELECT * FROM resource_spots');
-    return results.map(row => ({
-      id: row.id,
-      type: row.type,
-      name: row.name,
-      totalAmount: row.total_amount,
-      baseRate: row.base_rate,
-      requiresTech: row.requires_tech,
-      available: !row.requires_tech // доступна если не требует технологию
+  /** @returns {IDBDatabase} */
+  get db() {
+    return getDatabase();
+  }
+
+  /**
+   * Получить все точки ресурсов в формате для resources.js
+   * @returns {Promise<Object[]>}
+   */
+  async getAllForInit() {
+    const all = await this.db.getAll(this.storeName);
+    return all.map(entry => ({
+      id: entry.id,
+      type: entry.type,
+      name: entry.name,
+      totalAmount: entry.totalAmount,
+      baseRate: entry.baseRate,
+      requiresTech: entry.requiresTech,
+      available: !entry.requiresTech
     }));
   }
 
-  // Получить точку по типу ресурса
-  getByType(resourceType) {
-    return query('SELECT * FROM resource_spots WHERE type = ?', [resourceType]);
+  /**
+   * Получить точку по типу ресурса
+   * @param {string} resourceType
+   * @returns {Promise<Object[]>}
+   */
+  async getByType(resourceType) {
+    return this.db.getAllFromIndex(this.storeName, 'type', resourceType);
   }
 
-  // Получить доступные точки (не требуют технологий)
-  getAvailable() {
-    return query('SELECT * FROM resource_spots WHERE requires_tech IS NULL');
+  /**
+   * Получить доступные точки (не требуют технологий)
+   * @returns {Promise<Object[]>}
+   */
+  async getAvailable() {
+    const all = await this.db.getAll(this.storeName);
+    return all.filter(e => !e.requiresTech);
   }
 
-  // Получить точку по ID
-  getSpotById(spotId) {
-    const results = query('SELECT * FROM resource_spots WHERE id = ?', [spotId]);
-    return results.length > 0 ? results[0] : null;
+  /**
+   * Получить точку по ID
+   * @param {string} spotId
+   * @returns {Promise<Object|null>}
+   */
+  async getSpotById(spotId) {
+    return this.db.get(this.storeName, spotId);
   }
 
-  // Проверить требуется ли технология
-  requiresTech(spotId) {
-    const spot = this.getSpotById(spotId);
-    return spot ? spot.requires_tech : null;
+  /**
+   * Проверить требуется ли технология
+   * @param {string} spotId
+   * @returns {Promise<string|null>}
+   */
+  async requiresTech(spotId) {
+    const spot = await this.getSpotById(spotId);
+    return spot?.requiresTech ?? null;
   }
 }
 
-// Экспорт singleton
 export const resourceSpotsRepo = new ResourceSpotsRepository();

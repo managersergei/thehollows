@@ -1,54 +1,67 @@
 // database/repositories/unit-classes-repo.js
 // Репозиторий для работы с классами юнитов.
 
-import { BaseRepository } from './base-repo.js';
-import { query } from '../sqlite-connector.js';
+import { getDatabase } from '../db-connector.js';
 
-export class UnitClassesRepository extends BaseRepository {
+export class UnitClassesRepository {
   constructor() {
-    super('unit_classes');
+    /** @type {string} */
+    this.storeName = 'unitClasses';
   }
 
-  // Получить характеристики класса по ID
-  getClassStats(classId) {
-    const results = query(
-      'SELECT max_hp, gathering_rate FROM unit_classes WHERE id = ?',
-      [classId]
-    );
-    return results.length > 0 ? {
-      hp: results[0].max_hp,
-      gatheringRate: results[0].gathering_rate
-    } : null;
+  /** @returns {IDBDatabase} */
+  get db() {
+    return getDatabase();
   }
 
-  // Получить все классы в формате для unit-factory
-  getAllClassesForFactory() {
-    const results = query('SELECT * FROM unit_classes');
+  /**
+   * Получить характеристики класса по ID
+   * @param {string} classId
+   * @returns {Promise<{hp: number, gatheringRate: number}|null>}
+   */
+  async getClassStats(classId) {
+    const entry = await this.db.get(this.storeName, classId);
+    if (!entry) return null;
+    return {
+      hp: entry.maxHp,
+      gatheringRate: entry.gatheringRate
+    };
+  }
+
+  /**
+   * Получить все классы в формате для unit-factory
+   * @returns {Promise<Object>}
+   */
+  async getAllClassesForFactory() {
+    const all = await this.db.getAll(this.storeName);
     const classes = {};
-    for (const row of results) {
-      classes[row.id] = {
-        hp: row.max_hp,
-        gatheringRate: row.gathering_rate
+    for (const entry of all) {
+      classes[entry.id] = {
+        hp: entry.maxHp,
+        gatheringRate: entry.gatheringRate
       };
     }
     return classes;
   }
 
-  // Получить описание класса
-  getDescription(classId) {
-    const results = query(
-      'SELECT description FROM unit_classes WHERE id = ?',
-      [classId]
-    );
-    return results.length > 0 ? results[0].description : null;
+  /**
+   * Получить описание класса
+   * @param {string} classId
+   * @returns {Promise<string|null>}
+   */
+  async getDescription(classId) {
+    const entry = await this.db.get(this.storeName, classId);
+    return entry?.description ?? null;
   }
 
-  // Список всех классов
-  getAllClassIds() {
-    const results = query('SELECT id FROM unit_classes');
-    return results.map(r => r.id);
+  /**
+   * Список всех классов
+   * @returns {Promise<string[]>}
+   */
+  async getAllClassIds() {
+    const all = await this.db.getAll(this.storeName);
+    return all.map(e => e.id);
   }
 }
 
-// Экспорт singleton
 export const unitClassesRepo = new UnitClassesRepository();

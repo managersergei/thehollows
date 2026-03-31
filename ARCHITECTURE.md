@@ -71,17 +71,14 @@ the-hollows/
     ├── logger.js         ← уровни логов с форматированием ✅
     └── save.js           ← сериализация / восстановление gameState ✅
 
-├── database/              ← SQLite база данных (sql.js in-memory)
-│   ├── sqlite-connector.js ← подключение, query, execute
-│   ├── schema.sql        ← схема таблиц
-│   ├── migrations.js     ← проверка схемы и данных
-│   ├── seed.js           ← конвертация JSON → SQLite
-│   └── repositories/    ← паттерн Repository
-│       ├── base-repo.js          ← базовые CRUD операции
-│       ├── config-repo.js        ← доступ к config таблицам
-│       ├── unit-classes-repo.js  ← характеристики юнитов
-│       ├── resource-spots-repo.js ← точки ресурсов
-│       └── game-events-repo.js   ← нарративные события
+├── database/              ← IndexedDB база данных (idb)
+│   ├── db-connector.js   ← подключение, openDB
+│   ├── seed.js           ← конвертация JSON → IndexedDB
+│   └── repositories/     ← паттерн Repository (async/await)
+│       ├── config-repo.js         ← доступ к config
+│       ├── unit-classes-repo.js   ← характеристики юнитов
+│       ├── resource-spots-repo.js  ← точки ресурсов
+│       └── game-events-repo.js    ← нарративные события
 ```
 
 ---
@@ -388,198 +385,164 @@ load()  // parse + validate + restore
 
 ---
 
-## База данных SQLite
+## База данных IndexedDB
 
 ### Зачем
 
-SQLite используется для хранения **статичных данных** (конфиги, характеристики, события) в in-memory базе. Это упрощает:
-- Управление зависимостями — данные в таблицах, не разбросаны по JSON
+IndexedDB используется для хранения **статичных данных** (конфиги, характеристики, события) в in-memory базе. Это упрощает:
+- Управление зависимостями — данные в objectStore, не разбросаны по JSON
 - Расширение — добавление новых параметров без изменения структуры JSON
-- Быстрый доступ — SELECT запросы быстрее чем JSON.parse()
+- Быстрый доступ — Promise-based API быстрее чем JSON.parse()
 
 ### Стек
 
-- **sql.js** — порт SQLite на JavaScript (работает в браузере)
-- **Паттерн Repository** — абстракция над SQL запросами
+- **idb** — минималистичный IndexedDB wrapper (68M+ downloads/month, ~2KB)
+- **Паттерн Repository** — абстракция над IndexedDB запросами
 - **npm** — управление зависимостями
 
 ### Установка
 
 ```bash
-npm install sql.js
+npm install idb
 ```
 
-sql.js загружается как ESM модуль через динамический импорт:
+idb загружается как ESM модуль:
 ```javascript
-const initSqlJs = (await import('sql.js')).default;
-const SQL = await initSqlJs({
-  locateFile: file => `/node_modules/sql.js/dist/${file}`
+import { openDB } from 'idb';
+
+const db = await openDB('the-hollows', 1, {
+  upgrade(database) {
+    // Создаём stores при первой инициализации
+    database.createObjectStore('config', { keyPath: 'key' });
+    database.createObjectStore('unitClasses', { keyPath: 'id' });
+  }
 });
 ```
 
-WASM файлы автоматически загружаются из `node_modules/sql.js/dist/`.
-
-### Структура таблиц
-
-#### config — глобальные параметры игры
-```sql
-CREATE TABLE config (
-    key TEXT PRIMARY KEY,
-    value REAL,           -- числовые значения
-    value_text TEXT,      -- для JSON, массивов, строк
-    category TEXT         -- 'time', 'gameplay', 'resources', 'population'
-);
-```
-
-#### unit_classes — характеристики юнитов
-```sql
-CREATE TABLE unit_classes (
-    id TEXT PRIMARY KEY,
-    max_hp REAL,
-    gathering_rate REAL,
-    description TEXT
-);
-```
-
-#### resource_spots — шаблоны точек ресурсов
-```sql
-CREATE TABLE resource_spots (
-    id TEXT PRIMARY KEY,
-    type TEXT,            -- 'wood', 'food', 'water', 'ore', 'coal'
-    name TEXT,
-    total_amount INTEGER,
-    base_rate REAL,
-    requires_tech TEXT    -- NULL если не требует технологию
-);
-```
-
-#### game_events — нарративные скрипты
-```sql
-CREATE TABLE game_events (
-    id TEXT PRIMARY KEY,
-    description TEXT,
-    active INTEGER,       -- 0/1
-    once INTEGER,         -- однократное событие
-    
-    condition_type TEXT,  -- 'resource_gte', 'unit_count_gte'
-    condition_key TEXT,   -- для resource_gte: 'resource'
-    condition_value REAL, -- порог
-    
-    action_type TEXT,     -- 'spawn_unit', 'unlock_ui'
-    action_params TEXT    -- JSON с параметрами
-);
-```
-
-### Логика seed.js
-
-При заполнении БД используются два типа ключей:
-
-**1. Ключи верхнего уровня** (в JSON — вне вложенных объектов):
-- `tick_rate_ms` → ищется как `config.tick_rate_ms`
-- Ключ в БД: `tick_rate_ms`
-
-**2. Вложенные пути** (в JSON — внутри объектов):
-- `aging.child_ticks` → ищется как `config.aging.child_ticks`
-- Ключ в БД: `aging.child_ticks`
-
-⚠️ **ВАЖНО: Использовать `.` как разделитель, не `_`!**
-- ❌ Неправильно: `path.split('_')` (ищет `config.t.i.c.k...`)
-- ✅ Правильно: `path.includes('.') ? split('.') : obj[path]`
-
-#### Пример конфига
-
-```javascript
-// data/config.json
-{
-  "tick_rate_ms": 1000,           // верхний уровень
-  "aging": {
-    "child_ticks": 200            // вложенный
-  }
-}
-
-// seed.js
-getNestedValue(config, 'tick_rate_ms')      // → 1000
-getNestedValue(config, 'aging.child_ticks') // → 200
-```
-
-#### categories и numericKeys
-
-Для каждого ключа указывается категория в объекте `categories` и добавляется в массив `numericKeys`. Это нужно для итерации при seed:
-
-```javascript
-const categories = {
-  tick_rate_ms: 'time',
-  'aging.child_ticks': 'population',
-  // ...
-};
-
-const numericKeys = [
-  'tick_rate_ms',
-  'aging.child_ticks',
-  // ...
-];
-```
-
-При добавлении нового параметра в config.json:
-1. Добавить ключ в `categories` с правильной категорией
-2. Добавить ключ в `numericKeys`
-3. Использовать `.` для вложенных, без разделителя для верхнего уровня
+В отличие от SQLite, IndexedDB **не требует WASM** и работает везде.
 
 ### Как работает
 
 ```
 main.js
   ├── loadJSON()           ← загрузка из JSON файлов
-  ├── initDatabase()       ← создание in-memory SQLite
-  ├── seedDatabase()       ← конвертация JSON → SQLite
-  ├── runMigrations()      ← проверка схемы
-  └── loadFromSQLite()     ← чтение данных через repositories
+  ├── initDatabase()       ← создание IndexedDB (openDB)
+  ├── seedDatabase()       ← конвертация JSON → IndexedDB
+  └── loadFromIndexedDB()  ← чтение данных через repositories (async/await)
+```
+
+### Структура хранилищ (Object Stores)
+
+#### config — глобальные параметры игры
+```javascript
+{
+  key: 'tick_rate_ms',     // PRIMARY KEY
+  value: 1000,             // числовое значение
+  valueText: null,         // для JSON, массивов, строк
+  category: 'time'         // 'time', 'gameplay', 'resources', 'population'
+}
+```
+
+#### unitClasses — характеристики юнитов
+```javascript
+{
+  id: 'worker',            // PRIMARY KEY
+  maxHp: 100,
+  gatheringRate: 1.0,
+  description: 'Рабочий — базовый класс...'
+}
+```
+
+#### resourceSpots — шаблоны точек ресурсов
+```javascript
+{
+  id: 'forest_north',     // PRIMARY KEY
+  type: 'wood',
+  name: 'Лес к северу',
+  totalAmount: 500,
+  baseRate: 1,
+  requiresTech: null
+}
+```
+
+#### gameEvents — нарративные скрипты
+```javascript
+{
+  id: 'engineer_from_forest',  // PRIMARY KEY
+  description: 'Инженер из леса',
+  active: 1,                   // 0 = выключено, 1 = активно
+  once: 1,                     // 0 = повторяющееся, 1 = однократное
+  
+  conditionType: 'resource_gte',
+  conditionKey: 'wood',
+  conditionValue: 10,
+  
+  actionType: 'spawn_unit',
+  actionParams: '{"class": "engineer"}'
+}
 ```
 
 ### Как добавить новый репозиторий
 
 1. Создать `database/repositories/новый-репо.js`
-2. Унаследовать от `BaseRepository`
+2. Наследовать базовый класс или использовать idb напрямую
 3. Экспортировать singleton
 4. Импортировать в `database/repositories/index.js`
 
 ```javascript
 // database/repositories/example-repo.js
-import { BaseRepository } from './base-repo.js';
+import { getDatabase } from '../db-connector.js';
 
-export class ExampleRepository extends BaseRepository {
+export class ExampleRepository {
   constructor() {
-    super('example_table');
+    this.storeName = 'example';
   }
 
-  getSomething(id) {
-    return this.findById(id);
+  async getById(id) {
+    return getDatabase().get(this.storeName, id);
+  }
+
+  async getAll() {
+    return getDatabase().getAll(this.storeName);
+  }
+
+  async put(item) {
+    return getDatabase().put(this.storeName, item);
   }
 }
 
 export const exampleRepo = new ExampleRepository();
 ```
 
-### Как добавить новую таблицу
+### Как добавить новое хранилище
 
-1. Добавить `CREATE TABLE` в `database/schema.sql`
-2. Добавить `seed` функцию в `database/seed.js`
+1. Добавить `createObjectStore` в `db-connector.js` в функции `initDatabase()`
+2. Добавить seed функцию в `database/seed.js`
 3. Создать репозиторий
 4. Обновить `main.js` для вызова seed
 
-### Откат к JSON (fallback)
-
-Если SQLite не работает, игра может читать напрямую из JSON (для отладки):
-```javascript
-if (data.events && data.events.length > 0) {
-  loadScripts(data.events);
-} else {
-  loadScripts(jsonData.events || []);
-}
-```
-
 ### Важно
 
-- **gameState НЕ хранится в SQLite** — это in-memory объект
-- **Сохранения** — JSON в localStorage (пока), потом можно мигрировать на SQLite
+- **gameState НЕ хранится в IndexedDB** — это in-memory объект
+- **Сохранения** — JSON в localStorage (пока)
 - **Динамические данные** (юниты, ресурсы) — всегда в gameState
+- **Все методы репозиториев async** — используй await при вызове
+- **Нет WASM** — IndexedDB работает во всех браузерах из коробки
+
+---
+
+## Запуск игры
+
+### Обязательно через Vite
+
+ES модули не работают через `file://` — нужен сборщик.
+
+```bash
+npm run dev   # dev сервер на http://localhost:8080
+npm run build # production сборка в dist/
+```
+
+Vite автоматически:
+- Резолвит npm зависимости (idb, etc.)
+- Обрабатывает ES модули
+- Запускает dev сервер с HMR

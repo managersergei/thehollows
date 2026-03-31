@@ -14,12 +14,11 @@ import { initResourceSpots, setGatheringConfig } from './systems/resources.js';
 import { setUnitsData } from './core/unit-factory.js';
 import { updateHUD } from './ui/hud/index.js';
 
-import { initDatabase } from './database/sqlite-connector.js';
-import { runMigrations } from './database/migrations.js';
+import { initDatabase } from './database/db-connector.js';
 import { seedDatabase } from './database/seed.js';
 import { configRepo, unitClassesRepo, resourceSpotsRepo, gameEventsRepo } from './database/repositories/index.js';
 
-// ── Загрузка данных из JSON (fallback) ─────────────────
+// ── Загрузка данных из JSON ─────────────────────────────
 
 async function loadJSON(path) {
   const response = await fetch(path);
@@ -27,47 +26,33 @@ async function loadJSON(path) {
   return response.json();
 }
 
-async function loadJSONFallback(path) {
-  try {
-    return await loadJSON(path);
-  } catch (err) {
-    log.warn('main', `Не удалось загрузить ${path}: ${err.message}`);
-    return null;
-  }
-}
-
 async function loadAllJSONData() {
   const [config, unitsData, events, resourceSpots] = await Promise.all([
     loadJSON('./data/config.json'),
-    loadJSONFallback('./data/units-data.json'),
-    loadJSONFallback('./events/events.json'),
-    loadJSONFallback('./data/resource-spots.json'),
+    loadJSON('./data/units-data.json'),
+    loadJSON('./events/events.json'),
+    loadJSON('./data/resource-spots.json'),
   ]);
   return { config, unitsData, events, resourceSpots };
 }
 
-// ── Загрузка данных из SQLite ──────────────────────────
+// ── Загрузка данных из IndexedDB ───────────────────────
 
-async function loadFromSQLite() {
-  log.info('main', 'Загрузка данных из SQLite...');
+async function loadFromIndexedDB() {
+  log.info('main', 'Загрузка данных из IndexedDB...');
   
-  // Получить конфиг из БД
-  const config = configRepo.getFullConfig();
-  
-  // Получить данные для unit-factory
-  const unitClasses = unitClassesRepo.getAllClassesForFactory();
-  
-  // Получить события
-  const events = gameEventsRepo.getAllForScripts();
-  
-  // Получить точки ресурсов (для инициализации state)
-  const resourceSpots = { spots: resourceSpotsRepo.getAllForInit() };
+  const [config, unitClasses, events, resourceSpotsList] = await Promise.all([
+    configRepo.getFullConfig(),
+    unitClassesRepo.getAllClassesForFactory(),
+    gameEventsRepo.getAllForScripts(),
+    resourceSpotsRepo.getAllForInit(),
+  ]);
   
   return {
     config,
     unitsData: { classes: unitClasses },
     events,
-    resourceSpots
+    resourceSpots: { spots: resourceSpotsList }
   };
 }
 
@@ -80,22 +65,17 @@ async function main() {
     
     log.info('main', 'Загружаю конфиги...');
     
-    // Сначала пробуем загрузить JSON (для обратной совместимости и seed)
+    // Загрузить JSON данные
     const jsonData = await loadAllJSONData();
     
-    // Инициализировать SQLite с схемой
-    const schemaResponse = await fetch('./database/schema.sql');
-    const schemaSql = await schemaResponse.text();
-    await initDatabase(schemaSql);
+    // Инициализировать IndexedDB
+    await initDatabase();
     
     // Заполнить БД данными из JSON
-    seedDatabase(jsonData);
+    await seedDatabase(jsonData);
     
-    // Запустить миграции
-    await runMigrations();
-    
-    // Загрузить данные уже из SQLite
-    const data = await loadFromSQLite();
+    // Загрузить данные уже из IndexedDB
+    const data = await loadFromIndexedDB();
     
     // Настроить уровень логгирования
     setLevel(data.config.log_level || 'info');
@@ -127,7 +107,6 @@ async function main() {
     if (data.events && data.events.length > 0) {
       loadScripts(data.events);
     } else {
-      // Fallback на JSON
       loadScripts(jsonData.events || []);
     }
 
