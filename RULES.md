@@ -7,6 +7,20 @@
 - Данные текут в одном направлении
 - Системы не импортируют друг друга — данные в state
 
+### Параметры в базе данных
+Все игровые параметры (баланс, скорости, лимиты) хранятся ТОЛЬКО в:
+- JSON файлах (`data/`)
+- IndexedDB (через seed → repositories)
+
+**Хардкод параметров в коде ЗАПРЕЩЁН:**
+```javascript
+// ❌ ЗАПРЕЩЕНО
+const foodPerTick = 0.05;
+
+// ✅ ПРАВИЛЬНО — читать из конфига
+const foodPerTick = config.food_per_unit_per_tick;
+```
+
 ### События
 - `gameEvents.js` — pub/sub для связи систем (многократные)
 - `scripts.js` — нарративные триггеры (однократные)
@@ -83,3 +97,60 @@ function updateHUD() {
 ```
 
 **Почему:** ES модули выполняются при импорте, ДО вызова main(). Если ui/ импортирует gameState — он будет null в момент загрузки.
+
+## Чистота кода
+
+### Single Responsibility Principle (SRP)
+Каждая функция делает ОДНО дело:
+
+```javascript
+// ❌ Функция делает два дела
+function updateUnits(state) {
+  ageUnits(state);
+  updateTasks(state);
+  updateHealth(state);
+}
+
+// ✅ ПРАВИЛЬНО — разбить на отдельные функции
+function processAging(state) { ... }
+function processTasks(state) { ... }
+function processHealth(state) { ... }
+```
+
+### Удаление мёртвого кода
+Неиспользуемые функции и методы удаляются сразу, не комментируются:
+
+```javascript
+// ❌ Оставлять закомментированный код
+// function oldFunction() { ... }
+
+// ✅ Удалить сразу
+// Если понадобится — восстановим из git
+```
+
+### Принцип YAGNI (You Aren't Gonna Need It)
+Не добавлять функциональность "на будущее":
+
+```javascript
+// ❌ Добавлять "на всякий случай"
+// async getByType(resourceType) { ... } — если не используется
+
+// ✅ Добавлять только когда понадобится
+// Добавим когда UI попросит фильтр по типу
+```
+
+### Fallback значения
+Допускаются только в репозиториях для защиты от ошибок:
+
+```javascript
+// ✅ ДОПУСТИМО — fallback в репозитории
+return {
+  tick_rate_ms: tickRateMs ?? 1000,
+  start: {
+    units: startValues.units ?? 5,
+  }
+};
+
+// ❌ НЕДОПУСТИМО — hardcoded значение в логике
+const foodPerTick = 0.05; // должно быть из конфига!
+```

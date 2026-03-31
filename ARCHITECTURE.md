@@ -214,6 +214,22 @@ import { createUnit } from '../core/unit-factory.js';
 const unit = createUnit(state, UNIT_CLASS.WORKER, UNIT_SEX.MALE, UNIT_AGE.ADULT);
 ```
 
+### 8. Параметры — в БД, не в код
+
+Все игровые параметры определяются в JSON → IndexedDB:
+- Баланс (урон, здоровье, скорость добычи)
+- Лимиты (максимум юнитов, хранилища)
+- Тайминги (длительность строительства, волн)
+
+Код читает из репозиториев:
+```javascript
+// В systems/resources.js
+const rate = gatheringConfig.base_rate; // из БД
+const hp = unit.maxHp; // из unit-classes-repo
+```
+
+**Исключение:** Fallback значения в репозиториях для защиты от ошибок.
+
 ---
 
 ## Порядок систем в тике
