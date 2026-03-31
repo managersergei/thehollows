@@ -185,28 +185,28 @@ export class ConfigRepository {
     ]);
 
     return {
-      tick_rate_ms: tickRateMs,
-      auto_save_ticks: autoSaveTicks,
-      speed_multipliers: speedMultipliers,
+      tick_rate_ms: tickRateMs ?? 1000,
+      auto_save_ticks: autoSaveTicks ?? 300,
+      speed_multipliers: speedMultipliers ?? [1, 2, 4],
       dev_mode: devMode === 1,
       log_level: logLevel || 'info',
       start: {
-        units: startValues.units,
-        food: startValues.food,
-        water: startValues.water,
-        wood: startValues.wood,
-        ore: startValues.ore,
-        coal: startValues.coal,
-        happiness: startValues.happiness
+        units: startValues.units ?? 5,
+        food: startValues.food ?? 20,
+        water: startValues.water ?? 20,
+        wood: startValues.wood ?? 15,
+        ore: startValues.ore ?? 0,
+        coal: startValues.coal ?? 0,
+        happiness: startValues.happiness ?? 70
       },
-      storage_defaults: storageLimits,
-      aging,
-      waves,
-      happiness,
+      storage_defaults: storageLimits ?? { food: 50, water: 50, wood: 100, ore: 60, coal: 60 },
+      aging: aging ?? { childTicks: 200, adultTicks: 600, veteranTicks: 400, veteranMultiplier: 1.5 },
+      waves: waves ?? { first_wave_min_ticks: 60, first_wave_max_ticks: 120 },
+      happiness: happiness ?? { min: 0, max: 100, penaltyThreshold: 20, productionPenalty: 0.5, birthChancePenalty: 0.5 },
       leader: {
-        hp: leaderHp,
-        base_encounter_chance: leaderEncounter,
-        travel_ticks_per_location: leaderTravel
+        hp: leaderHp ?? 100,
+        base_encounter_chance: leaderEncounter ?? 0.3,
+        travel_ticks_per_location: leaderTravel ?? 20
       }
     };
   }

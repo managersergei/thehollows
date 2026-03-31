@@ -14,13 +14,13 @@ export async function seedDatabase(jsonData) {
   const db = getDatabase();
   const tx = db.transaction(['config', 'unitClasses', 'resourceSpots', 'gameEvents'], 'readwrite');
   
-  await Promise.all([
-    seedConfig(tx, jsonData.config),
-    seedUnitClasses(tx, jsonData.unitsData),
-    seedResourceSpots(tx, jsonData.resourceSpots),
-    seedGameEvents(tx, jsonData.events),
-    tx.done
-  ]);
+  // Последовательное заполнение в рамках одной транзакции
+  // Это гарантирует атомарность — либо все данные записаны, либо ни одного
+  await seedConfig(tx, jsonData.config);
+  await seedUnitClasses(tx, jsonData.unitsData);
+  await seedResourceSpots(tx, jsonData.resourceSpots);
+  await seedGameEvents(tx, jsonData.events);
+  await tx.done;
   
   log.info('seed', 'База данных успешно заполнена');
 }

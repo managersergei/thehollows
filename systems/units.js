@@ -48,7 +48,7 @@ export function handleUnitDeath(state, unitId) {
   if (!unit) return;
 
   unit.status = UNIT_STATUS.DEAD;
-  gameEvents.emit('unit_died', { unitId, class: unit.class });
+  gameEvents.emit(GAME_EVENT.UNIT_DIED, { unitId, class: unit.class });
   state.dirty = true;
   log.info('units', `Юнит ${unitId} погиб`);
 }
@@ -59,7 +59,7 @@ export function spawnUnit(state, unitClass = UNIT_CLASS.WORKER) {
   const unit = createUnit(state, unitClass, sex, UNIT_AGE.ADULT);
 
   state.units.push(unit);
-  gameEvents.emit('unit_born', { unitId: unit.id, class: unit.class });
+  gameEvents.emit(GAME_EVENT.UNIT_BORN, { unitId: unit.id, class: unit.class });
   state.dirty = true;
 
   log.info('units', `Спавн юнита ${unit.id} (класс: ${unit.class})`);
