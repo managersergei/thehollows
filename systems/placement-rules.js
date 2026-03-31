@@ -1,6 +1,5 @@
 // systems/placement-rules.js
 import placementRulesData from '../data/placement-rules.json';
-import { buildingsRepo } from '../database/repositories/buildings-repo.js';
 
 const { minDistanceBetweenBuildings, zones, buildingZoneRules } = placementRulesData;
 

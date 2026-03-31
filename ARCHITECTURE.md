@@ -232,7 +232,23 @@ const hp = unit.maxHp; // из unit-classes-repo
 
 **Исключение:** Fallback значения в репозиториях для защиты от ошибок.
 
-### 9. Валидаторы — зеркало хранилищ
+### 9. Systems работают с данными ТОЛЬКО через репозитории
+
+Системы (`systems/`) НЕ должны напрямую обращаться к IndexedDB:
+
+```javascript
+// ❌ ЗАПРЕЩЕНО в systems/
+const db = await import('../database/db-connector.js').then(m => m.getDatabase());
+const data = await db.getAll('buildings_catalog');
+
+// ✅ ПРАВИЛЬНО в systems/
+import { buildingsRepo } from '../database/repositories/index.js';
+const data = await buildingsRepo.getAllBuildings();
+```
+
+**Почему:** Единая точка доступа к данным, упрощает тестирование и поддержку. см. также RULES.md раздел "Чистота кода" → "Работа с базой данных"
+
+### 10. Валидаторы — зеркало хранилищ
 
 Перед использованием репозитория проверь:
 1. Какие таблицы созданы в `db-connector.js`

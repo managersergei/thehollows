@@ -1,38 +1,23 @@
 // systems/buildings.js
 // Система управления зданиями
-import { buildingsRepo } from '../database/repositories/buildings-repo.js';
 import buildingEffectsData from '../data/building-effects.json';
 
 const { effects, buildingEffects } = buildingEffectsData;
 
-// Кэш для каталога зданий
-let buildingsCatalogCache = null;
-
 /**
- * Получить каталог зданий (с кэшированием)
+ * Получить каталог зданий
  */
 export async function getBuildingsCatalog() {
-  if (buildingsCatalogCache) {
-    return buildingsCatalogCache;
-  }
-  
-  try {
-    const db = await import('../database/db-connector.js').then(m => m.getDatabase());
-    const catalog = await db.getAll('buildings_catalog');
-    buildingsCatalogCache = catalog;
-    return catalog;
-  } catch (err) {
-    console.warn('Failed to load buildings catalog:', err);
-    return [];
-  }
+  const { buildingsRepo } = await import('../database/repositories/index.js');
+  return buildingsRepo.getAllBuildings();
 }
 
 /**
  * Получить здание по ID из каталога
  */
 export async function getBuildingFromCatalog(buildingId) {
-  const catalog = await getBuildingsCatalog();
-  return catalog.find(b => b.id === buildingId);
+  const { buildingsRepo } = await import('../database/repositories/index.js');
+  return buildingsRepo.getBuildingById(buildingId);
 }
 
 /**
@@ -93,9 +78,3 @@ export function applyBuildingEffect(effect, gameState) {
   }
 }
 
-/**
- * Очистить кэш каталога
- */
-export function clearBuildingsCatalogCache() {
-  buildingsCatalogCache = null;
-}
