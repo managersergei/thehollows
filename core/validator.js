@@ -62,18 +62,24 @@ export function validateConfig(config) {
 }
 
 export function validateUnitsData(unitsData) {
-  const ctx = 'units.json';
+  const ctx = 'units-data.json';
   const requiredClasses = ['worker', 'soldier', 'engineer', 'hunter', 'farmer'];
 
-  for (const cls of requiredClasses) {
-    if (!unitsData[cls]) {
-      throw new Error(`[validator] ${ctx}: отсутствует класс "${cls}"`);
-    }
-    assertPositive(unitsData[cls], 'hp',         `${ctx}/${cls}`);
-    assertPositive(unitsData[cls], 'train_time',  `${ctx}/${cls}`);
+  if (!unitsData.classes) {
+    throw new Error(`[validator] ${ctx}: отсутствует поле "classes"`);
   }
 
-  log.info('validator', 'units.json — ОК');
+  for (const cls of requiredClasses) {
+    if (!unitsData.classes[cls]) {
+      throw new Error(`[validator] ${ctx}: отсутствует класс "${cls}"`);
+    }
+
+    const classData = unitsData.classes[cls];
+    assertPositive(classData, 'hp', `${ctx}/classes/${cls}`);
+    assertField(classData, 'gatheringRate', 'number', `${ctx}/classes/${cls}`);
+  }
+
+  log.info('validator', `${ctx} — ОК`);
 }
 
 export function validateBuildingsData(buildingsData) {
@@ -99,12 +105,12 @@ export function validateBuildingsData(buildingsData) {
 // ── Главная точка валидации ────────────────────────────
 
 // Вызывается из main.js после загрузки всех данных.
-// Принимает объект { config, units, buildings, ... }
+// Принимает объект { config, unitsData, buildings, ... }
 // Бросает Error при первой же проблеме.
-export function validateAllData({ config, units, buildings }) {
+export function validateAllData({ config, unitsData, buildings }) {
   log.info('validator', 'Проверка конфигов...');
   validateConfig(config);
-  if (units)     validateUnitsData(units);
+  if (unitsData) validateUnitsData(unitsData);
   if (buildings) validateBuildingsData(buildings);
   log.info('validator', 'Все конфиги валидны. Можно запускать игру.');
 }
