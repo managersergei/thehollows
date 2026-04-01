@@ -889,6 +889,7 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
 - Генерация случайного маршрута (3-6 точек, BFS валидация)
 - Плавное движение со скоростью из конфига (по умолчанию 80 пикселей/сек)
 - Паузы между перемещениями (2-4 секунды)
+- Анимация спрайтов синхронизирована с движением через `updateByDistance()`
 
 **Поля юнита для движения:**
 ```javascript
@@ -902,6 +903,9 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
   },
   renderX: 0,             // пиксельная координата X для рендера
   renderY: 0,             // пиксельная координата Y для рендера
+  facing: 1,              // направление: 1 = вправо, -1 = влево
+  animator: null,         // SpriteAnimator для анимации
+  animatorState: 'idle', // текущее состояние анимации: 'idle' или 'walk'
 }
 ```
 
@@ -926,3 +930,50 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
 - `findPath(from, to)` — BFS поиск кратчайшего пути
 - `validateRoute(waypoints, occupiedPositions)` — валидация маршрута
 - `setWanderingConfig(config)` — установка конфига из main.js
+
+### SpriteAnimator (utils/sprite-animator.js)
+
+Система анимации спрайтов для юнитов — аналог bloggame SpriteAnimator.
+
+**Основные возможности:**
+- Загрузка кадров анимации для разных состояний (walk, idle)
+- Анимация по времени (`update(dt)`)
+- Анимация по расстоянию (`updateByDistance(pixels)`) — синхронизация с движением
+- Поворот спрайта через scaleX (флип по горизонтали)
+
+**Конфигурация анимаций:**
+```javascript
+// utils/sprite-animator.js
+export const UNIT_ANIMATIONS = {
+  worker: {
+    states: {
+      walk: { frames: [...], fps: 10, pixelsPerFrame: 16 },
+      idle: { frames: [...], fps: 6, pixelsPerFrame: 16 }
+    }
+  },
+  soldier: { ... },
+  default: { ... }  // fallback на villager
+};
+```
+
+**Инициализация:**
+```javascript
+// main.js
+import { initUnitAnimators } from './core/unit-factory.js';
+
+// После спавна юнитов
+spawnStartingUnits(gameState);
+await initUnitAnimators(gameState.units);
+```
+
+**Использование в renderer.js:**
+```javascript
+// Если есть аниматор — рисуем через него
+if (unit.animator && unit.animator.isLoaded()) {
+  unit.animator.draw(ctx, drawX, drawY, {
+    scaleX: unit.facing || 1,
+    width: 64,
+    height: 64
+  });
+}
+```

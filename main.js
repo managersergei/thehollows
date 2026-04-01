@@ -11,7 +11,7 @@ import { log } from './utils/logger.js';
 import { loadScripts } from './events/scripts.js';
 import { spawnStartingUnits, setAgingConfig } from './systems/units.js';
 import { initResourceSpots, setGatheringConfig } from './systems/resources.js';
-import { setUnitsData } from './core/unit-factory.js';
+import { setUnitsData, initUnitAnimators } from './core/unit-factory.js';
 import { updateHUD } from './ui/hud/index.js';
 import { initMapRenderer, renderMap, resizeMapCanvas } from './ui/map/index.js';
 import { setWanderingConfig } from './systems/movement.js';
@@ -129,6 +129,10 @@ async function main() {
 
     // Спавн начальных юнитов (ПОСЛЕ initTileMap чтобы получить правильные координаты!)
     spawnStartingUnits(gameState);
+
+    // Инициализировать аниматоры для юнитов (загрузка спрайтов)
+    await initUnitAnimators(gameState.units);
+    log.info('main', `Аниматоры инициализированы для ${gameState.units.length} юнитов`);
 
     // Перерисовать карту с юнитами
     renderMap(gameState.tiles);

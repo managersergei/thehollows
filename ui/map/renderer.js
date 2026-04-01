@@ -55,7 +55,7 @@ export async function initMapRenderer(canvasId, mapConfig) {
     tileImage = null;
   }
 
-  // Загрузить спрайт юнита
+  // Загрузить спрайт юнита (fallback для юнитов без аниматора)
   try {
     unitImage = new Image();
     unitImage.src = 'assets/images/units/villager.png';
@@ -195,8 +195,21 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
     const drawX = screenX + mapOffsetX;
     const drawY = screenY + mapOffsetY;
 
-    // Рисуем юнита
-    if (unitImage) {
+    // Рисуем юнита с аниматором если доступен
+    if (unit.animator && unit.animator.isLoaded()) {
+      // Используем SpriteAnimator для анимации
+      const facing = unit.facing || 1;
+      // Размер спрайта по умолчанию 64x64 (можно настроить в аниматоре)
+      const spriteWidth = config.tile?.width || 64;
+      const spriteHeight = config.tile?.height || 64;
+      
+      unit.animator.draw(ctx, drawX - spriteWidth / 2, drawY - spriteHeight, {
+        scaleX: facing,
+        width: spriteWidth,
+        height: spriteHeight
+      });
+    } else if (unitImage) {
+      // Fallback: рисуем статичный спрайт если аниматор недоступен
       ctx.drawImage(unitImage, drawX, drawY);
     } else {
       // Fallback: цветной круг если нет спрайта

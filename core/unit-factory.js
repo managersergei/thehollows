@@ -134,5 +134,31 @@ export function createUnit(state, unitClass, unitSex, age = UNIT_AGE.ADULT) {
     // Позиция для рендеринга (пиксели)
     renderX,
     renderY,
+    // Направление: 1 = вправо, -1 = влево (для поворота спрайта)
+    facing: 1,
+    // Аниматор спрайтов (загружается отдельно, может быть null)
+    animator: null,
+    // Текущее состояние анимации: 'idle' или 'walk'
+    animatorState: 'idle',
   };
+}
+
+/**
+ * Инициализировать аниматоры для всех юнитов
+ * @param {Array} units — массив юнитов
+ */
+export async function initUnitAnimators(units) {
+  const { getAnimationConfig, SpriteAnimator } = await import('../utils/sprite-animator.js');
+  
+  for (const unit of units) {
+    const config = getAnimationConfig(unit.class);
+    try {
+      unit.animator = await SpriteAnimator.preload(config);
+      // Установить начальное состояние idle
+      unit.animator.setState('idle');
+      unit.animatorState = 'idle';
+    } catch (e) {
+      console.warn(`Не удалось загрузить аниматор для юнита ${unit.id}:`, e);
+    }
+  }
 }

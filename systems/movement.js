@@ -334,6 +334,21 @@ export function generateRandomRoute(startTile, prevTile = null, occupiedPosition
 }
 
 /**
+ * Установить состояние анимации юнита
+ * @param {Object} unit — юнит
+ * @param {string} state — 'walk' или 'idle'
+ */
+function setAnimatorState(unit, state) {
+  if (!unit.animator) return;
+  
+  if (unit.animatorState !== state) {
+    unit.animator.setState(state);
+    unit.animatorState = state;
+    log.debug('movement', `Юнит ${unit.id} анимация: ${state}`);
+  }
+}
+
+/**
  * Обновить перемещение юнитов (главная функция)
  * @param {Object} state — gameState
  * @param {number} deltaMs — время с последнего тика (мс)
@@ -378,6 +393,9 @@ export function updateMovement(state, deltaMs) {
     
     // 1. Если ждёт — уменьшаем таймер
     if (mv.isWaiting) {
+      // Устанавливаем анимацию idle пока ждём
+      setAnimatorState(unit, 'idle');
+      
       mv.waitTimer -= deltaMs;
       
       if (mv.waitTimer <= 0) {
@@ -433,6 +451,7 @@ export function updateMovement(state, deltaMs) {
         mv.isWaiting = true;
         mv.waitTimer = randomBetween(2000, 4000);
         unit.status = UNIT_STATUS.WANDERING;
+        setAnimatorState(unit, 'idle');
         continue;
       }
       
@@ -455,6 +474,8 @@ export function updateMovement(state, deltaMs) {
         wanderingConfig.waitDurationMax || 4000
       );
       unit.status = UNIT_STATUS.WANDERING;
+      // Устанавливаем анимацию idle при остановке
+      setAnimatorState(unit, 'idle');
       log.debug('movement', `Юнит ${unit.id} завершил маршрут, ожидание ${mv.waitTimer}мс`);
       continue;
     }
@@ -485,6 +506,16 @@ export function updateMovement(state, deltaMs) {
     // Вычисляем максимальное движение за этот тик
     const maxMove = speed * (deltaMs / 1000);
     
+    // Устанавливаем анимацию walk при движении
+    setAnimatorState(unit, 'walk');
+    
+    // Устанавливаем направление (facing) для поворота спрайта
+    if (dx < 0) {
+      unit.facing = -1; // влево
+    } else if (dx > 0) {
+      unit.facing = 1;  // вправо
+    }
+    
     // Достигли текущей точки пути
     if (dist < 3) {
       unit.x = nextStep.x;
@@ -506,6 +537,11 @@ export function updateMovement(state, deltaMs) {
       unit.renderX += (dx / dist) * moveDistance;
       unit.renderY += (dy / dist) * moveDistance;
       // Не обновляем unit.x/unit.y пока не достигнем цели
+    }
+    
+    // Обновляем анимацию по пройденному расстоянию
+    if (unit.animator) {
+      unit.animator.updateByDistance(moveDistance);
     }
   }
 }
