@@ -723,6 +723,97 @@ Vite автоматически:
 
 ---
 
+## Устранение проблем с загрузкой
+
+### Симптом: бесконечная загрузка (чёрный экран)
+
+Если страница бесконечно загружается и ничего не отображается:
+
+#### 1. Проверь консоль браузера
+
+Открой DevTools (F12 или Cmd+Opt+I) и посмотри вкладку Console. Ищи ошибки:
+- `ERR_CONNECTION_REFUSED` — сервер не запущен
+- `Failed to fetch` — проблема с загрузкой модулей
+- `SyntaxError` — ошибка в коде
+
+#### 2. Проверь работает ли Vite
+
+В терминале должно быть:
+```
+VITE v5.x.x  ready in XXX ms
+➜  Local:   http://localhost:8080/
+```
+
+Если Vite не запущен — запусти:
+```bash
+npm run dev
+```
+
+#### 3. Проблема с COOP/COEP заголовками (Safari)
+
+Если в `vite.config.js` есть заголовки:
+```javascript
+headers: {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+}
+```
+
+**Это блокирует ES Modules в Safari!** Удали их:
+```javascript
+server: {
+  port: 8080,
+  open: false,
+  host: true
+  // БЕЗ headers!
+}
+```
+
+#### 4. Проблема с порядком инициализации
+
+В `main.js` порядок важен:
+
+```javascript
+// ❌ НЕПРАВИЛЬНО — карта не инициализирована при спавне юнитов
+spawnStartingUnits(gameState);
+initTileMap(mapConfig);
+
+// ✅ ПРАВИЛЬНО — карта инициализирована ДО спавна
+initTileMap(mapConfig);
+spawnStartingUnits(gameState);
+```
+
+#### 5. Проверь импорты tileToScreen
+
+Если используешь `tileToScreen()` из `core/tile-map.js`:
+- Убедись что `initTileMap()` уже вызван
+- Используй try/catch для защиты от неинициализированной карты:
+```javascript
+try {
+  const config = getTileConfig();
+  if (config) {
+    const { screenX, screenY } = tileToScreen(x, y);
+  }
+} catch (e) {
+  // карта ещё не готова
+}
+```
+
+#### 6. Проверь IndexedDB
+
+Если ошибка в `database/db-connector.js`:
+- Проверь что все таблицы созданы
+- Проверь валидаторы в `core/validator.js`
+
+### Быстрая диагностика
+
+1. Открой http://localhost:8080/ — работает?
+2. Проверь консоль на ошибки
+3. Проверь терминал Vite — есть ошибки?
+4. Попробуй другой браузер (Firefox)
+
+---
+
 ## Структура юнита в gameState
 
 Юнит — это объект в массиве `gameState.units`. Создаётся через `core/unit-factory.js`.
