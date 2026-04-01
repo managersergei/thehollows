@@ -11,7 +11,7 @@ import { randomBetween } from '../utils/math.js';
 let wanderingConfig = null;
 
 // Дефолтные значения если конфиг не загружен
-// Важно: speed должен быть ~32 пикселей/сек для изометрии (tile=128x64, расстояние между тайлами ~71px)
+// Важно: speed должен быть 80 пикселей/сек для плавного движения как в bloggame
 const DEFAULT_WANDERING_CONFIG = {
   enabled: true,
   minSteps: 3,
@@ -19,7 +19,7 @@ const DEFAULT_WANDERING_CONFIG = {
   waitDurationMin: 2000,
   waitDurationMax: 4000,
   maxDistanceFromCenter: 10,
-  speed: 32 // пикселей в секунду
+  speed: 80 // пикселей в секунду (как в bloggame)
 };
 
 /**
@@ -514,21 +514,25 @@ export function updateMovement(state, deltaMs) {
     // Устанавливаем ЦЕЛЬ для интерполяции в render-loop.js
     // Если цель уже установлена и совпадает - не меняем
     // Если цель новая - сбрасываем прогресс
-    if (mv.targetRenderX !== targetPixel.screenX || mv.targetRenderY !== targetPixel.screenY) {
+    const isNewTarget = (mv.targetRenderX !== targetPixel.screenX || mv.targetRenderY !== targetPixel.screenY);
+    if (isNewTarget) {
       mv.targetRenderX = targetPixel.screenX;
       mv.targetRenderY = targetPixel.screenY;
       mv.interpolationProgress = 0;
       
-      // Сохраняем начальную позицию для интерполяции
+      // Сохраняем начальную позицию для интерполяции (НЕ меняем renderX/Y сразу!)
       mv.startRenderX = unit.renderX;
       mv.startRenderY = unit.renderY;
       
-      // ВАЖНО: сразу обновляем renderX/Y — это источник правды для рендерера
-      // render-loop.js читает их для отображения
-      unit.renderX = targetPixel.screenX;
-      unit.renderY = targetPixel.screenY;
+      // НЕ прыгаем на цель сразу! render-loop.js сделает интерполяцию
+      // unit.renderX/Y остается для плавного движения
+      // Только обновляем если это первый шаг (юнит стоял на месте)
+      if (unit.renderX === 0 || unit.renderY === 0) {
+        unit.renderX = targetPixel.screenX;
+        unit.renderY = targetPixel.screenY;
+      }
       
-      log.debug('movement', `Юнит ${unit.id} новая цель: (${targetPixel.screenX}, ${targetPixel.screenY}), renderX/Y обновлены`);
+      log.debug('movement', `Юнит ${unit.id} новая цель: (${targetPixel.screenX}, ${targetPixel.screenY}), интерполяция в render-loop`);
     }
     
     // Вычисляем расстояние до цели

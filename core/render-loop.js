@@ -12,11 +12,21 @@ let animationFrameId = null;
 let isRunning = false;
 let lastTime = 0;
 
-// Скорость интерполяции в пикселях в секунду (должна совпадать с movement speed)
-const INTERPOLATION_SPEED = 64; // пикселей в секунду
+// Скорость интерполяции - читается из wanderingConfig (80 пикселей/сек)
+// Fallback если конфиг не загружен
+let interpolationSpeed = 80;
 
 /**
- * Интерполяция позиции юнита к цели
+ * Установить скорость интерполяции (вызывается из main.js)
+ * @param {number} speed — скорость в пикселях в секунду
+ */
+export function setInterpolationSpeed(speed) {
+  interpolationSpeed = speed || 80;
+  log.info('render-loop', `Скорость интерполяции: ${interpolationSpeed} px/s`);
+}
+
+/**
+ * Интерполяция позиции юнита к цели (ПЛАВНОЕ ДВЖЕНИЕ как в bloggame)
  * @param {number} dt — delta time в миллисекундах
  */
 function updateInterpolation(dt) {
@@ -26,7 +36,7 @@ function updateInterpolation(dt) {
     return;
   }
 
-  log.debug('render-loop', `=== updateInterpolation: ${units.length} юнитов ===`);
+  log.debug('render-loop', `=== updateInterpolation: ${units.length} юнитов, dt=${dt}ms ===`);
   
   for (const unit of units) {
     // Пропускаем мёртвым
@@ -35,7 +45,7 @@ function updateInterpolation(dt) {
     
     const mv = unit.movement;
     
-    // Пропускаем если юнит не в статусе MOVING (стоит на месте)
+    // Пропускаем если юнит не движется (ждёт или стоит)
     if (unit.status !== UNIT_STATUS.MOVING) {
       // Не интерполируем — юнит стоит
       continue;
@@ -44,19 +54,41 @@ function updateInterpolation(dt) {
     // Если нет цели — пропускаем
     if (mv.targetRenderX === null || mv.targetRenderY === null) continue;
     
-    // movement.js уже обновляет renderX/Y — нам нужно только обновить анимацию
-    // Вычисляем расстояние до цели для анимации
-    const dist = Math.sqrt(
-      Math.pow(mv.targetRenderX - unit.renderX, 2) +
-      Math.pow(mv.targetRenderY - unit.renderY, 2)
-    );
+    // Текущая позиция
+    const currentX = unit.renderX || 0;
+    const currentY = unit.renderY || 0;
     
-    // Вычисляем сколько "прошли" за этот кадр для обновления анимации
-    const moveAmount = Math.min(dist, INTERPOLATION_SPEED * (dt / 1000));
+    // Цель
+    const targetX = mv.targetRenderX;
+    const targetY = mv.targetRenderY;
     
-    // Обновляем анимацию по пройденному расстоянию
+    // Расстояние до цели
+    const dx = targetX - currentX;
+    const dy = targetY - currentY;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    
+    // Если уже близко к цели - считаем что достигли
+    if (dist < 2) {
+      unit.renderX = targetX;
+      unit.renderY = targetY;
+      continue;
+    }
+    
+    // Вычисляем максимальное движение за этот кадр (как в bloggame!)
+    const maxMove = interpolationSpeed * (dt / 1000);
+    const moveDistance = Math.min(dist, maxMove);
+    
+    // Плавно двигаем к цели
+    if (dist > 0) {
+      unit.renderX += (dx / dist) * moveDistance;
+      unit.renderY += (dy / dist) * moveDistance;
+    }
+    
+    log.debug('render-loop', `Юнит ${unit.id}: (${Math.round(currentX)},${Math.round(currentY)}) → (${Math.round(targetX)},${Math.round(targetY)}), move=${Math.round(moveDistance)}px`);
+    
+    // Обновляем анимацию по пройденному расстоянию (как в bloggame!)
     if (unit.animator && unit.animator.isLoaded()) {
-      unit.animator.updateByDistance(moveAmount);
+      unit.animator.updateByDistance(moveDistance);
     }
   }
 }

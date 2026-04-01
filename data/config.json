@@ -75,7 +75,7 @@
     "waitDurationMin": 2000,
     "waitDurationMax": 4000,
     "maxDistanceFromCenter": 10,
-    "speed": 32
+    "speed": 80
   },
 
   "auto_save_ticks": 300
