@@ -535,31 +535,37 @@ export function updateMovement(state, deltaMs) {
       log.debug('movement', `Юнит ${unit.id} новая цель: (${targetPixel.screenX}, ${targetPixel.screenY}), интерполяция в render-loop`);
     }
     
-    // Вычисляем расстояние до цели
-    const dist = Math.sqrt(
-      Math.pow(targetPixel.screenX - (unit.renderX || 0), 2) +
-      Math.pow(targetPixel.screenY - (unit.renderY || 0), 2)
-    );
+    // Проверяем достижение через renderX/Y ( render-loop уже интерполировал! )
+    // Если renderX ≈ targetPixel — render-loop уже дошёл до цели
+    const renderDistX = Math.abs((unit.renderX || 0) - targetPixel.screenX);
+    const renderDistY = Math.abs((unit.renderY || 0) - targetPixel.screenY);
     
-    // Достигли текущей точки пути
-    if (dist < 3) {
+    // Достигли текущей точки пути (render-loop уже интерполировал)
+    if (renderDistX < 3 && renderDistY < 3) {
+      // Юнит уже на месте — обновляем tile координаты
       unit.x = nextStep.x;
       unit.y = nextStep.y;
-      // Обновляем пиксельные координаты точно по центру тайла
-      unit.renderX = targetPixel.screenX;
+      unit.renderX = targetPixel.screenX;  // точно по центру
       unit.renderY = targetPixel.screenY;
+      
       mv.pathStep++;
       
-      // Сбрасываем цель для следующего шага
-      mv.targetRenderX = null;
-      mv.targetRenderY = null;
-      mv.interpolationProgress = 0;
+      // НЕ обнуляем цель сразу! Оставляем для следующего шага
+      // movement будет новую цель на следующий шаг пути
       
       // Обновляем занятые позиции
       occupiedPositions.delete(`${unit.x},${unit.y}`);
       occupiedPositions.add(`${nextStep.x},${nextStep.y}`);
+      
+      log.debug('movement', `Юнит ${unit.id} достиг тайла (${nextStep.x},${nextStep.y}), шаг ${mv.pathStep}`);
       continue;
     }
+    
+    // Расстояние для анимации (для справки)
+    const dist = Math.sqrt(
+      Math.pow(targetPixel.screenX - (unit.renderX || 0), 2) +
+      Math.pow(targetPixel.screenY - (unit.renderY || 0), 2)
+    );
     
     // Расстояние для анимации (для справки, используется в render-loop)
     mv.distanceToTarget = dist;
