@@ -120,8 +120,7 @@ export class GameLoop {
     // 9. Обновление HUD — время меняется каждый тик
     updateHUD(gameState, this.clock.speedMultiplier);
     
-    // 10. Отрисовка карты после обновления позиций юнитов
-    renderMap();
+    // 10. Отрисовка карты теперь в render-loop.js (requestAnimationFrame)
 
     // Временный вывод в консоль пока нет renderer
     if (gameState.tick % 10 === 0) {

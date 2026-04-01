@@ -7,6 +7,7 @@ import { GameLoop } from './core/loop.js';
 import { setupErrorHandler } from './core/error-handler.js';
 import { setLevel } from './utils/logger.js';
 import { log } from './utils/logger.js';
+import { startRenderLoop } from './core/render-loop.js';
 
 import { loadScripts } from './events/scripts.js';
 import { spawnStartingUnits, setAgingConfig } from './systems/units.js';
@@ -167,6 +168,9 @@ async function main() {
     // Запустить игровой цикл
     const loop = new GameLoop(data.config);
     loop.start();
+
+    // Запустить рендер-луп на requestAnimationFrame для плавной анимации
+    startRenderLoop();
 
     // Сделать loop доступным из консоли браузера при dev_mode
     if (data.config.dev_mode) {

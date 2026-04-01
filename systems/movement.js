@@ -491,34 +491,46 @@ export function updateMovement(state, deltaMs) {
       continue;
     }
     
-    // Вычисляем расстояние до следующей точки в пикселях
+    // Вычисляем целевую позицию в пикселях
     let targetPixel;
     try {
       targetPixel = tileToScreen(nextStep.x, nextStep.y);
     } catch (e) {
-      // tileToScreen может выбросить если config не инициализирован
       log.warn('movement', `Ошибка tileToScreen: ${e.message}`);
       continue;
     }
-    
-    const dx = targetPixel.screenX - (unit.renderX || 0);
-    const dy = targetPixel.screenY - (unit.renderY || 0);
-    const dist = Math.sqrt(dx * dx + dy * dy);
-    
-    // Получаем скорость из конфига (пикселей в секунду)
-    const speed = wanderingConfig?.speed || 80;
-    // Вычисляем максимальное движение за этот тик
-    const maxMove = speed * (deltaMs / 1000);
     
     // Устанавливаем анимацию walk при движении
     setAnimatorState(unit, 'walk');
     
     // Устанавливаем направление (facing) для поворота спрайта
+    const dx = targetPixel.screenX - (unit.renderX || 0);
     if (dx < 0) {
       unit.facing = -1; // влево
     } else if (dx > 0) {
       unit.facing = 1;  // вправо
     }
+    
+    // Устанавливаем ЦЕЛЬ для интерполяции в render-loop.js
+    // Если цель уже установлена и совпадает - не меняем
+    // Если цель новая - сбрасываем прогресс
+    if (mv.targetRenderX !== targetPixel.screenX || mv.targetRenderY !== targetPixel.screenY) {
+      mv.targetRenderX = targetPixel.screenX;
+      mv.targetRenderY = targetPixel.screenY;
+      mv.interpolationProgress = 0;
+      
+      // Сохраняем начальную позицию для интерполяции
+      mv.startRenderX = unit.renderX;
+      mv.startRenderY = unit.renderY;
+      
+      log.debug('movement', `Юнит ${unit.id} новая цель: (${targetPixel.screenX}, ${targetPixel.screenY})`);
+    }
+    
+    // Вычисляем расстояние до цели
+    const dist = Math.sqrt(
+      Math.pow(targetPixel.screenX - (unit.renderX || 0), 2) +
+      Math.pow(targetPixel.screenY - (unit.renderY || 0), 2)
+    );
     
     // Достигли текущей точки пути
     if (dist < 3) {
@@ -529,23 +541,18 @@ export function updateMovement(state, deltaMs) {
       unit.renderY = targetPixel.screenY;
       mv.pathStep++;
       
+      // Сбрасываем цель для следующего шага
+      mv.targetRenderX = null;
+      mv.targetRenderY = null;
+      mv.interpolationProgress = 0;
+      
       // Обновляем занятые позиции
       occupiedPositions.delete(`${unit.x},${unit.y}`);
       occupiedPositions.add(`${nextStep.x},${nextStep.y}`);
       continue;
     }
     
-    // Плавное движение к точке (как в bloggame)
-    const moveDistance = Math.min(dist, maxMove);
-    if (dist > 0) {
-      unit.renderX += (dx / dist) * moveDistance;
-      unit.renderY += (dy / dist) * moveDistance;
-      // Не обновляем unit.x/unit.y пока не достигнем цели
-    }
-    
-    // Обновляем анимацию по пройденному расстоянию
-    if (unit.animator) {
-      unit.animator.updateByDistance(moveDistance);
-    }
+    // Расстояние для анимации (для справки, используется в render-loop)
+    mv.distanceToTarget = dist;
   }
 }
