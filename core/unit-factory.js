@@ -5,7 +5,8 @@
 // Характеристики читаются из data/units-data.json.
 
 import { UNIT_STATUS, UNIT_AGE } from '../utils/constants.js';
-import { getTileConfig } from './tile-map.js';
+import { getTileConfig, tileToScreen } from './tile-map.js';
+import { randomBetween } from '../utils/math.js';
 
 // Кэш конфига характеристик юнитов
 let _unitsData = null;
@@ -90,6 +91,19 @@ export function createUnit(state, unitClass, unitSex, age = UNIT_AGE.ADULT) {
   
   const { x, y } = getRandomPositionNearCenter(occupiedPositions);
 
+  // Вычисляем пиксельные координаты для рендеринга
+  let renderX = 0, renderY = 0;
+  const tileConfig = getTileConfig();
+  if (tileConfig) {
+    try {
+      const screenPos = tileToScreen(x, y);
+      renderX = screenPos.screenX;
+      renderY = screenPos.screenY;
+    } catch (e) {
+      // Fallback если tileToScreen не работает
+    }
+  }
+
   return {
     id:         generateUnitId(state),
     class:      unitClass,
@@ -106,7 +120,19 @@ export function createUnit(state, unitClass, unitSex, age = UNIT_AGE.ADULT) {
       spotId: null,
       rate:   stats.gatheringRate,
     },
-    x,  // Позиция на карте (tile координаты)
+    // Movement система — для рандомного брождения
+    movement: {
+      currentPath: [],
+      pathStep: 0,
+      waitTimer: 2000 + Math.random() * 2000, // начальная пауза 2-4 сек
+      isWaiting: true,
+      lastTile: null,
+    },
+    // Позиция на карте (tile координаты)
+    x,
     y,
+    // Позиция для рендеринга (пиксели)
+    renderX,
+    renderY,
   };
 }

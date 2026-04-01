@@ -14,6 +14,7 @@ import { initResourceSpots, setGatheringConfig } from './systems/resources.js';
 import { setUnitsData } from './core/unit-factory.js';
 import { updateHUD } from './ui/hud/index.js';
 import { initMapRenderer, renderMap, resizeMapCanvas } from './ui/map/index.js';
+import { setWanderingConfig } from './systems/movement.js';
 
 import { initTileMap, generateTiles } from './core/tile-map.js';
 import { initCamera, handleArrowKey } from './core/camera.js';
@@ -142,6 +143,9 @@ async function main() {
     
     // Инициализация конфига старения
     setAgingConfig(data.config.aging || {});
+    
+    // Инициализация конфига брождения
+    setWanderingConfig(data.config.wandering || {});
 
     // Загрузить нарративные скрипты (ПОСЛЕ инициализации ресурсов!)
     if (data.events && data.events.length > 0) {

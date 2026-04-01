@@ -28,6 +28,7 @@ the-hollows/
 │   ├── units.js          ← жизненный цикл, старение, задачи ✅ (Фаза 1-3)
 │   ├── training.js       ← обучение юнитов, переклассификация ✅ (Фаза 3)
 │   ├── resources.js      ← добыча, потребление, лимиты ✅ (Фаза 2)
+│   ├── movement.js       ← брождение юнитов, патфайндинг ✅ (Фаза 1-3)
 │   ├── buildings.js      ← очередь строительства, эффекты (Фаза 2)
 │   ├── population.js     ← пары, рождаемость, дети (Фаза 3)
 │   ├── waves.js          ← таймер волн, зомби, бой (Фаза 3)
@@ -285,12 +286,13 @@ import { validateBuilding } from '../../core/validator.js';
 3. resources      ← добыча и потребление
 4. units          ← старение, задачи, лечение
 5. training       ← обучение юнитов, переклассификация
-6. buildings      ← строительство, таймеры
-7. population     ← пары, рождаемость
-8. waves          ← таймер волн, бой
-9. happiness      ← подсчёт и последствия
-10. scripts        ← проверка нарративных триггеров
-11. hud           ← обновление панелей
+6. movement       ← брождение юнитов, патфайндинг ✅
+7. buildings      ← строительство, таймеры
+8. population     ← пары, рождаемость
+9. waves          ← таймер волн, бой
+10. happiness     ← подсчёт и последствия
+11. scripts       ← проверка нарративных триггеров
+12. hud           ← обновление панелей
 ```
 
 Порядок не произвольный. `resources` идёт до `units` потому что юниты должны работать с уже обновлёнными ресурсами. `happiness` идёт после всего потому что считается на основе результатов всех систем.
@@ -860,6 +862,7 @@ try {
 2. После отрисовки тайлов — отрисовывает юнитов
 3. Юниты сортируются по `(x + y)` для изометрической глубины
 4. Мёртвые юниты (`UNIT_STATUS.DEAD`) не рисуются
+5. Использует `renderX/renderY` для плавного движения
 
 ```javascript
 // ui/map/renderer.js
@@ -871,7 +874,55 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
   
   for (const unit of sortedUnits) {
     if (unit.status === UNIT_STATUS.DEAD) continue;
+    // Используем renderX/renderY для плавного отображения
+    const drawX = unit.renderX ?? unit.x * tileSize;
+    const drawY = unit.renderY ?? unit.y * tileSize;
     // ... отрисовка спрайта
   }
 }
 ```
+
+### Система перемещения (movement.js)
+
+Система отвечает за брождение юнитов по карте:
+- Состояния: `IDLE` → `WANDERING` → `MOVING` → `WANDERING`
+- Генерация случайного маршрута (3-6 точек, BFS валидация)
+- Плавное движение со скоростью из конфига (по умолчанию 80 пикселей/сек)
+- Паузы между перемещениями (2-4 секунды)
+
+**Поля юнита для движения:**
+```javascript
+{
+  movement: {
+    currentPath: [],       // массив точек пути [{x, y}, ...]
+    pathStep: 0,          // текущий индекс в пути
+    waitTimer: 2000,       // таймер ожидания (мс)
+    isWaiting: true,       // флаг: ждёт или движется
+    lastTile: null,       // последняя точка маршрута
+  },
+  renderX: 0,             // пиксельная координата X для рендера
+  renderY: 0,             // пиксельная координата Y для рендера
+}
+```
+
+**Конфиг в config.json:**
+```json
+{
+  "wandering": {
+    "enabled": true,
+    "minSteps": 3,
+    "maxSteps": 6,
+    "waitDurationMin": 2000,
+    "waitDurationMax": 4000,
+    "maxDistanceFromCenter": 10,
+    "speed": 80
+  }
+}
+```
+
+**Основные функции:**
+- `updateMovement(state, deltaMs)` — главная функция, вызывается из loop.js
+- `generateRandomRoute(startTile, prevTile, occupiedPositions)` — генерация маршрута
+- `findPath(from, to)` — BFS поиск кратчайшего пути
+- `validateRoute(waypoints, occupiedPositions)` — валидация маршрута
+- `setWanderingConfig(config)` — установка конфига из main.js

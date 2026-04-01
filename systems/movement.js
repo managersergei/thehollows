@@ -339,29 +339,12 @@ export function generateRandomRoute(startTile, prevTile = null, occupiedPosition
  * @param {number} deltaMs — время с последнего тика (мс)
  */
 export function updateMovement(state, deltaMs) {
-  // DEBUG: функция вызвана?
-  console.log(`[DEBUG updateMovement] deltaMs=${deltaMs}, units=${state.units.length}`);
-  
-  // DEBUG: показываем статусы юнитов
-  const statuses = {};
-  for (const u of state.units) {
-    statuses[u.id] = { status: u.status, age: u.age, hasMovement: !!u.movement, x: u.x, y: u.y };
-  }
-  console.log('[DEBUG] units:', statuses);
-  
   // Пропускаем если выключено
   if (!wanderingConfig || !wanderingConfig.enabled) {
     return;
   }
   
   const occupiedPositions = getOccupiedPositions(state.units);
-  
-  // DEBUG: проверяем юнитов с WANDERING
-  const wanderingUnits = state.units.filter(u => u.status === UNIT_STATUS.WANDERING);
-  if (wanderingUnits.length > 0) {
-    const u = wanderingUnits[0];
-    console.log(`[DEBUG] WANDERING unit=${u.id}, pos=(${u.x},${u.y}), mv=${JSON.stringify(u.movement)}`);
-  }
   
   for (const unit of state.units) {
     // Пропускаем мёртвых и детей
@@ -415,8 +398,6 @@ export function updateMovement(state, deltaMs) {
         } while (!validation.valid && attempts < 10);
         
         if (!validation.valid) {
-          // DEBUG: логируем детали ошибки
-          console.log(`[DEBUG] unit=${unit.id}, route=${JSON.stringify(route)}, errors=${JSON.stringify(validation.errors)}`);
           log.warn('movement', `Не удалось сгенерировать маршрут для ${unit.id}:`, validation.errors);
           mv.isWaiting = true;
           mv.waitTimer = randomBetween(2000, 4000);

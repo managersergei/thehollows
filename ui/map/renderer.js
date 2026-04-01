@@ -179,7 +179,18 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
     // Пропускаем юнитов без координат (на всякий случай)
     if (unit.x === undefined || unit.y === undefined) continue;
 
-    const { screenX, screenY } = tileToScreen(unit.x, unit.y);
+    let screenX, screenY;
+    
+    // Используем пиксельные координаты если юнит в движении (movement.js)
+    if (unit.renderX !== undefined && unit.renderY !== undefined) {
+      screenX = unit.renderX;
+      screenY = unit.renderY;
+    } else {
+      // Иначе вычисляем из тайловых координат
+      const pos = tileToScreen(unit.x, unit.y);
+      screenX = pos.screenX;
+      screenY = pos.screenY;
+    }
     
     const drawX = screenX + mapOffsetX;
     const drawY = screenY + mapOffsetY;

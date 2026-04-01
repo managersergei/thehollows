@@ -17,6 +17,7 @@ import { log }         from '../utils/logger.js';
 import { updateResources }     from '../systems/resources.js';
 import { updateUnits }         from '../systems/units.js';
 import { updateTraining }      from '../systems/training.js';
+import { updateMovement }      from '../systems/movement.js';
 // import { updateBuildings }     from '../systems/buildings.js';
 // import { updatePopulation }    from '../systems/population.js';
 // import { updateWaves }         from '../systems/waves.js';
@@ -25,6 +26,7 @@ import { updateTraining }      from '../systems/training.js';
 import { checkScripts }        from '../events/scripts.js';
 // import { render }              from '../ui/renderer.js';
 import { updateHUD }            from '../ui/hud/index.js';
+import { renderMap }            from '../ui/map/renderer.js';
 
 export class GameLoop {
   constructor(config) {
@@ -108,6 +110,7 @@ export class GameLoop {
     updateResources(gameState, deltaMs);
     updateUnits(gameState, deltaMs);
     updateTraining(gameState, deltaMs);
+    updateMovement(gameState, deltaMs);
     // updateBuildings(gameState, deltaMs);
     // updatePopulation(gameState, deltaMs);
     // updateWaves(gameState, deltaMs);
@@ -116,6 +119,9 @@ export class GameLoop {
 
     // 9. Обновление HUD — время меняется каждый тик
     updateHUD(gameState, this.clock.speedMultiplier);
+    
+    // 10. Отрисовка карты после обновления позиций юнитов
+    renderMap();
 
     // Временный вывод в консоль пока нет renderer
     if (gameState.tick % 10 === 0) {
