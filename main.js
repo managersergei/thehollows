@@ -129,10 +129,13 @@ async function main() {
 
     // Спавн начальных юнитов (ПОСЛЕ initTileMap чтобы получить правильные координаты!)
     spawnStartingUnits(gameState);
+    log.info('main', `После спавна: ${gameState.units.length} юнитов`);
+    log.info('main', 'Юниты:', gameState.units.map(u => ({id: u.id, x: u.x, y: u.y, renderX: u.renderX, renderY: u.renderY})));
 
     // Инициализировать аниматоры для юнитов (загрузка спрайтов)
     await initUnitAnimators(gameState.units);
-    log.info('main', `Аниматоры инициализированы для ${gameState.units.length} юнитов`);
+    log.info('main', `После initUnitAnimators: ${gameState.units.length} юнитов`);
+    log.info('main', 'Аниматоры:', gameState.units.map(u => ({id: u.id, animator: !!u.animator, loaded: u.animator?.isLoaded()})));
 
     // Перерисовать карту с юнитами
     renderMap(gameState.tiles);

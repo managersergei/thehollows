@@ -11,6 +11,7 @@ import { randomBetween } from '../utils/math.js';
 let wanderingConfig = null;
 
 // Дефолтные значения если конфиг не загружен
+// Важно: speed должен быть ~32 пикселей/сек для изометрии (tile=128x64, расстояние между тайлами ~71px)
 const DEFAULT_WANDERING_CONFIG = {
   enabled: true,
   minSteps: 3,
@@ -18,7 +19,7 @@ const DEFAULT_WANDERING_CONFIG = {
   waitDurationMin: 2000,
   waitDurationMax: 4000,
   maxDistanceFromCenter: 10,
-  speed: 80 // пикселей в секунду (как в bloggame)
+  speed: 32 // пикселей в секунду
 };
 
 /**
@@ -356,8 +357,11 @@ function setAnimatorState(unit, state) {
 export function updateMovement(state, deltaMs) {
   // Пропускаем если выключено
   if (!wanderingConfig || !wanderingConfig.enabled) {
+    log.debug('movement', `wandering выключен или конфиг пуст: enabled=${wanderingConfig?.enabled}`);
     return;
   }
+  
+  log.debug('movement', `=== updateMovement начало: ${state.units.length} юнитов, deltaMs=${deltaMs} ===`);
   
   const occupiedPositions = getOccupiedPositions(state.units);
   

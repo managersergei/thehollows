@@ -41,6 +41,8 @@ export class SpriteAnimator {
   static async preload(config) {
     const animator = new SpriteAnimator(config);
     const loadPromises = [];
+    const loadedFrames = [];
+    const failedFrames = [];
     
     // Загружаем все кадры для каждого состояния
     for (const [stateName, stateConfig] of Object.entries(config.states)) {
@@ -51,21 +53,31 @@ export class SpriteAnimator {
           const img = new Image();
           img.onload = () => {
             log.debug('sprite-animator', `Загружен кадр: ${framePath}`);
+            loadedFrames.push(framePath);
             resolve(img);
           };
           img.onerror = () => {
-            log.warn('sprite-animator', `Не удалось загрузить: ${framePath}`);
+            log.warn('sprite-animator', `ОШИБКА загрузки: ${framePath} - файл не найден!`);
+            failedFrames.push(framePath);
             resolve(null);
           };
           img.src = framePath;
         });
-        loadPromises.push(promise.then(img => animator.frames[stateName].push(img)));
+        loadPromises.push(promise.then(img => {
+          if (img) animator.frames[stateName].push(img);
+        }));
       }
     }
     
     await Promise.all(loadPromises);
-    animator.loaded = true;
-    log.info('sprite-animator', 'Аниматор загружен');
+    
+    log.info('sprite-animator', `Загрузка завершена: ${loadedFrames.length} успешно, ${failedFrames.length} ошибок`);
+    if (failedFrames.length > 0) {
+      log.warn('sprite-animator', `Не загружены: ${failedFrames.join(', ')}`);
+    }
+    
+    //loaded будет true только если хотя бы 1 кадр загружен
+    animator.loaded = loadedFrames.length > 0;
     return animator;
   }
 
@@ -182,83 +194,41 @@ export class SpriteAnimator {
   }
 }
 
-/**
- * Конфигурация анимаций по умолчанию для разных классов юнитов
- */
-export const UNIT_ANIMATIONS = {
-  worker: {
-    states: {
-      walk: {
-        frames: [
-          './assets/images/units/worker_walk_1.png',
-          './assets/images/units/worker_walk_2.png',
-          './assets/images/units/worker_walk_3.png',
-          './assets/images/units/worker_walk_4.png'
-        ],
-        fps: 10,
-        pixelsPerFrame: 16
-      },
-      idle: {
-        frames: [
-          './assets/images/units/worker_idle_1.png',
-          './assets/images/units/worker_idle_2.png',
-          './assets/images/units/worker_idle_3.png',
-          './assets/images/units/worker_idle_4.png'
-        ],
-        fps: 6,
-        pixelsPerFrame: 16
-      }
-    }
-  },
-  soldier: {
-    states: {
-      walk: {
-        frames: [
-          './assets/images/units/soldier_walk_1.png',
-          './assets/images/units/soldier_walk_2.png',
-          './assets/images/units/soldier_walk_3.png',
-          './assets/images/units/soldier_walk_4.png'
-        ],
-        fps: 10,
-        pixelsPerFrame: 16
-      },
-      idle: {
-        frames: [
-          './assets/images/units/soldier_idle_1.png',
-          './assets/images/units/soldier_idle_2.png',
-          './assets/images/units/soldier_idle_3.png',
-          './assets/images/units/soldier_idle_4.png'
-        ],
-        fps: 6,
-        pixelsPerFrame: 16
-      }
-    }
-  },
-  // Fallback для остальных классов — использует базовый villager
-  default: {
-    states: {
-      walk: {
-        frames: [
-          './assets/images/units/villager_walk_1.png',
-          './assets/images/units/villager_walk_2.png',
-          './assets/images/units/villager_walk_3.png',
-          './assets/images/units/villager_walk_4.png'
-        ],
-        fps: 10,
-        pixelsPerFrame: 16
-      },
-      idle: {
-        frames: [
-          './assets/images/units/villager_idle_1.png',
-          './assets/images/units/villager_idle_2.png',
-          './assets/images/units/villager_idle_3.png',
-          './assets/images/units/villager_idle_4.png'
-        ],
-        fps: 6,
-        pixelsPerFrame: 16
-      }
+// Базовый конфиг villager (используется для всех классов пока нет своих спрайтов)
+const VILLAGER_ANIMATION = {
+  states: {
+    walk: {
+      frames: [
+        './assets/images/units/villager/walk/villager1.png',
+        './assets/images/units/villager/walk/villager2.png',
+        './assets/images/units/villager/walk/villager3.png',
+        './assets/images/units/villager/walk/villager4.png'
+      ],
+      fps: 10,
+      pixelsPerFrame: 16
+    },
+    idle: {
+      frames: [
+        './assets/images/units/villager/idle/villager1.png',
+        './assets/images/units/villager/idle/villager2.png',
+        './assets/images/units/villager/idle/villager3.png',
+        './assets/images/units/villager/idle/villager4.png'
+      ],
+      fps: 6,
+      pixelsPerFrame: 16
     }
   }
+};
+
+/**
+ * Конфигурация анимаций по умолчанию для разных классов юнитов
+ * Пока нет спрайтов для worker/soldier — используем villager fallback
+ */
+export const UNIT_ANIMATIONS = {
+  // Все классы используют villager пока нет своих спрайтов
+  worker: VILLAGER_ANIMATION,
+  soldier: VILLAGER_ANIMATION,
+  default: VILLAGER_ANIMATION,
 };
 
 /**

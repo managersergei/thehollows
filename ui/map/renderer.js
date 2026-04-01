@@ -164,7 +164,12 @@ export function renderMap(tiles) {
  */
 function renderUnits(mapOffsetX, mapOffsetY, config) {
   const units = gameState.units;
-  if (!units || units.length === 0) return;
+  if (!units || units.length === 0) {
+    log.debug('renderer', 'Нет юнитов для отрисовки');
+    return;
+  }
+
+  log.debug('renderer', `=== renderUnits: ${units.length} юнитов, mapOffsetX=${mapOffsetX}, mapOffsetY=${mapOffsetY} ===`);
 
   // Сортируем юнитов по глубине (изометрический порядок)
   const sortedUnits = [...units].sort((a, b) => {
@@ -172,12 +177,16 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
   });
 
   // Отрисовываем живых юнитов
+  let drawnUnits = 0;
   for (const unit of sortedUnits) {
     // Пропускаем мёртвых юнитов
     if (unit.status === UNIT_STATUS.DEAD) continue;
 
     // Пропускаем юнитов без координат (на всякий случай)
-    if (unit.x === undefined || unit.y === undefined) continue;
+    if (unit.x === undefined || unit.y === undefined) {
+      log.debug('renderer', `Юнит ${unit.id} пропущен: нет координат`);
+      continue;
+    }
 
     let screenX, screenY;
     
@@ -195,6 +204,8 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
     const drawX = screenX + mapOffsetX;
     const drawY = screenY + mapOffsetY;
 
+    log.debug('renderer', `Рисую юнита ${unit.id}: tile=(${unit.x},${unit.y}), screen=(${Math.round(screenX)},${Math.round(screenY)}), draw=(${Math.round(drawX)},${Math.round(drawY)}), animator=${!!unit.animator}, loaded=${unit.animator?.isLoaded()}, unitImage=${!!unitImage}`);
+
     // Рисуем юнита с аниматором если доступен
     if (unit.animator && unit.animator.isLoaded()) {
       // Используем SpriteAnimator для анимации
@@ -208,17 +219,21 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
         width: spriteWidth,
         height: spriteHeight
       });
+      drawnUnits++;
     } else if (unitImage) {
       // Fallback: рисуем статичный спрайт если аниматор недоступен
       ctx.drawImage(unitImage, drawX, drawY);
+      drawnUnits++;
     } else {
       // Fallback: цветной круг если нет спрайта
       ctx.fillStyle = '#e74c3c';
       ctx.beginPath();
       ctx.arc(drawX + 16, drawY + 16, 8, 0, Math.PI * 2);
       ctx.fill();
+      drawnUnits++;
     }
   }
+  log.debug('renderer', `=== renderUnits завершён: нарисовано ${drawnUnits} юнитов из ${sortedUnits.length} живых ===`);
 }
 
 /**

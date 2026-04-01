@@ -68,5 +68,15 @@
     "travel_ticks_per_location": 20
   },
 
+  "wandering": {
+    "enabled": true,
+    "minSteps": 3,
+    "maxSteps": 6,
+    "waitDurationMin": 2000,
+    "waitDurationMax": 4000,
+    "maxDistanceFromCenter": 10,
+    "speed": 32
+  },
+
   "auto_save_ticks": 300
 }
