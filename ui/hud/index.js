@@ -4,10 +4,9 @@
 
 import { updateTimePanel }       from './time-panel.js';
 import { updateResourcesPanel }  from './resources-panel.js';
-import { updateHappinessPanel }  from './happiness-panel.js';
+import { updateHappinessPanel } from './happiness-panel.js';
 import { updateUnitsPanel }     from './units-panel.js';
 import { updateSpeedPanel }     from './speed-panel.js';
-import { renderMap }             from '../map/index.js';
 
 // Кэш DOM-элементов — получаем один раз при инициализации
 const elements = {};
@@ -40,10 +39,7 @@ export function updateHUD(state, speed = 1) {
   updateUnitsPanel(state, elements);
   updateSpeedPanel(speed, elements);
 
-  // Обновить карту (если есть тайлы)
-  if (state.tiles && state.tiles.length > 0) {
-    renderMap(state.tiles);
-  }
+  // renderMap() теперь вызывается только в render-loop.js (60 FPS)
 }
 
 // Экспорт по умолчанию — функция обновления

@@ -27,14 +27,14 @@ const DEFAULT_WANDERING_CONFIG = {
  * @param {Object} config — данные из config.json.wandering
  */
 export function setWanderingConfig(config) {
-  // Если конфиг пустой или без enabled — используем дефолты для разработки
-  if (!config || config.enabled === undefined) {
+  // Если конфиг пустой — используем дефолты
+  if (!config || Object.keys(config).length === 0) {
     wanderingConfig = DEFAULT_WANDERING_CONFIG;
-    log.warn('movement', 'Конфиг wandering не найден, использую默认值');
+    log.warn('movement', 'Конфиг wandering пустой, использую默认值');
   } else {
     wanderingConfig = config;
   }
-  log.debug('movement', 'Конфиг брождения загружен:', wanderingConfig);
+  log.info('movement', 'Конфиг брождения загружен:', wanderingConfig);
 }
 
 /**
@@ -523,7 +523,12 @@ export function updateMovement(state, deltaMs) {
       mv.startRenderX = unit.renderX;
       mv.startRenderY = unit.renderY;
       
-      log.debug('movement', `Юнит ${unit.id} новая цель: (${targetPixel.screenX}, ${targetPixel.screenY})`);
+      // ВАЖНО: сразу обновляем renderX/Y — это источник правды для рендерера
+      // render-loop.js читает их для отображения
+      unit.renderX = targetPixel.screenX;
+      unit.renderY = targetPixel.screenY;
+      
+      log.debug('movement', `Юнит ${unit.id} новая цель: (${targetPixel.screenX}, ${targetPixel.screenY}), renderX/Y обновлены`);
     }
     
     // Вычисляем расстояние до цели

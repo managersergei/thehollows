@@ -21,8 +21,13 @@ const INTERPOLATION_SPEED = 64; // пикселей в секунду
  */
 function updateInterpolation(dt) {
   const units = gameState.units;
-  if (!units) return;
+  if (!units) {
+    log.debug('render-loop', 'Нет юнитов в gameState');
+    return;
+  }
 
+  log.debug('render-loop', `=== updateInterpolation: ${units.length} юнитов ===`);
+  
   for (const unit of units) {
     // Пропускаем мёртвым
     if (unit.status === UNIT_STATUS.DEAD) continue;
@@ -30,35 +35,24 @@ function updateInterpolation(dt) {
     
     const mv = unit.movement;
     
+    // Пропускаем если юнит не в статусе MOVING (стоит на месте)
+    if (unit.status !== UNIT_STATUS.MOVING) {
+      // Не интерполируем — юнит стоит
+      continue;
+    }
+    
     // Если нет цели — пропускаем
     if (mv.targetRenderX === null || mv.targetRenderY === null) continue;
     
-    // Вычисляем расстояние до цели
+    // movement.js уже обновляет renderX/Y — нам нужно только обновить анимацию
+    // Вычисляем расстояние до цели для анимации
     const dist = Math.sqrt(
       Math.pow(mv.targetRenderX - unit.renderX, 2) +
       Math.pow(mv.targetRenderY - unit.renderY, 2)
     );
     
-    // Если уже у цели
-    if (dist < 1) {
-      unit.renderX = mv.targetRenderX;
-      unit.renderY = mv.targetRenderY;
-      continue;
-    }
-    
-    // Вычисляем сколько можем пройти за этот кадр
-    const moveAmount = INTERPOLATION_SPEED * (dt / 1000);
-    
-    // Если можем дойти за этот кадр
-    if (moveAmount >= dist) {
-      unit.renderX = mv.targetRenderX;
-      unit.renderY = mv.targetRenderY;
-    } else {
-      // Плавно приближаемся
-      const ratio = moveAmount / dist;
-      unit.renderX = lerp(unit.renderX, mv.targetRenderX, ratio);
-      unit.renderY = lerp(unit.renderY, mv.targetRenderY, ratio);
-    }
+    // Вычисляем сколько "прошли" за этот кадр для обновления анимации
+    const moveAmount = Math.min(dist, INTERPOLATION_SPEED * (dt / 1000));
     
     // Обновляем анимацию по пройденному расстоянию
     if (unit.animator && unit.animator.isLoaded()) {

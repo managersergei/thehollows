@@ -133,6 +133,12 @@ async function seedConfig(tx, config) {
     await store.put({ key: 'speed_multipliers', value: null, valueText: JSON.stringify(config.speed_multipliers), category: 'gameplay' });
   }
 
+  // Wandering — JSON объект
+  if (config.wandering) {
+    await store.put({ key: 'wandering', value: null, valueText: JSON.stringify(config.wandering), category: 'gameplay' });
+    log.info('seed', 'Добавлен wandering в config');
+  }
+
   // Булевы значения
   if (config.dev_mode !== undefined) {
     await store.put({ key: 'dev_mode', value: config.dev_mode ? 1 : 0, category: 'gameplay' });

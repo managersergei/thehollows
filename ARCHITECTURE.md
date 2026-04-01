@@ -931,6 +931,103 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
 - `validateRoute(waypoints, occupiedPositions)` — валидация маршрута
 - `setWanderingConfig(config)` — установка конфига из main.js
 
+### Архитектура рендеринга: два лупа
+
+В игре работают **два независимых лупа**:
+
+| Луп | Частота | Файл | Отвечает за |
+|-----|---------|------|-------------|
+| Game Loop | 1 тик/сек | `core/loop.js` | Игровая логика |
+| Render Loop | 60 FPS | `core/render-loop.js` | Отрисовка карты |
+
+**Порядок работы:**
+```
+Game Loop (1 сек)          Render Loop (60 FPS)
+─────────────────          ───────────────────
+1. updateMovement()    →   1. updateInterpolation()
+2. updateResources()        2. updateAnimations()
+3. updateUnits()            3. renderMap()
+...                        ...
+```
+
+### Источник правды: renderX/renderY
+
+**movement.js — единственный источник правды для `renderX/Y`.**
+
+```javascript
+// systems/movement.js
+if (mv.targetRenderX !== targetPixel.screenX || mv.targetRenderY !== targetPixel.screenY) {
+  mv.targetRenderX = targetPixel.screenX;
+  mv.targetRenderY = targetPixel.screenY;
+  
+  // ВАЖНО: сразу обновляем renderX/Y — это источник правды для рендерера
+  unit.renderX = targetPixel.screenX;
+  unit.renderY = targetPixel.screenY;
+}
+```
+
+**render-loop.js — только читает и обновляет анимации.**
+
+```javascript
+// core/render-loop.js
+// movement.js уже обновляет renderX/Y — нам нужно только обновить анимацию
+function updateInterpolation(dt) {
+  // ...
+  // Вычисляем расстояние до цели для анимации
+  const dist = Math.sqrt( ... );
+  
+  // Обновляем анимацию по пройденному расстоянию
+  if (unit.animator && unit.animator.isLoaded()) {
+    unit.animator.updateByDistance(moveAmount);
+  }
+}
+```
+
+**Почему это важно:**
+- movement.js обновляет renderX/Y раз в секунду
+- render-loop.js читает их 60 раз в секунду
+- Если render-loop.js тоже писал бы в renderX/Y — был бы race condition
+
+### Рендеринг юнитов
+
+`ui/map/renderer.js` рисует юнитов:
+
+```javascript
+function renderUnits(mapOffsetX, mapOffsetY, config) {
+  // Используем renderX/Y из movement.js
+  if (unit.renderX !== undefined && unit.renderY !== undefined && (unit.renderX !== 0 || unit.renderY !== 0)) {
+    screenX = unit.renderX;
+    screenY = unit.renderY;
+  } else {
+    // Fallback: вычисляем из tile координат
+    const pos = tileToScreen(unit.x, unit.y);
+    screenX = pos.screenX;
+    screenY = pos.screenY;
+  }
+  // ...
+}
+```
+
+**Защита от невидимых юнитов:**
+- Если renderX/Y равны 0 — пересчитываем из tile координат
+- Это гарантирует что юниты видны даже если movement.js ещё не обновил их
+
+### Конфликты и как их избежать
+
+**Золотое правило:** movement.js пишет в renderX/Y, все остальные только читают.
+
+| Файл | Читает renderX/Y | Пишет renderX/Y |
+|------|------------------|-----------------|
+| movement.js | ✓ | ✓ (источник правды) |
+| render-loop.js | ✓ | ✗ |
+| renderer.js | ✓ | ✗ |
+| unit-factory.js | ✗ | ✓ (при спавне) |
+
+**Если нужно добавить новую систему которая работает с движением:**
+1. movement.js должен обновлять renderX/Y
+2. Новая система должна читать movement.targetRenderX/Y если нужна цель
+3. Новая система НЕ должна писать в renderX/Y напрямую
+
 ### SpriteAnimator (utils/sprite-animator.js)
 
 Система анимации спрайтов для юнитов — аналог bloggame SpriteAnimator.

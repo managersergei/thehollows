@@ -168,7 +168,7 @@ export class ConfigRepository {
    * @returns {Promise<Object>}
    */
   async getFullConfig() {
-    const [startValues, storageLimits, waves, happiness, aging, tickRateMs, autoSaveTicks, speedMultipliers, devMode, logLevel, leaderHp, leaderEncounter, leaderTravel] = await Promise.all([
+    const [startValues, storageLimits, waves, happiness, aging, tickRateMs, autoSaveTicks, speedMultipliers, devMode, logLevel, leaderHp, leaderEncounter, leaderTravel, wandering] = await Promise.all([
       this.getStartValues(),
       this.getStorageLimits(),
       this.getWavesConfig(),
@@ -181,7 +181,8 @@ export class ConfigRepository {
       this.getText('log_level'),
       this.getNumber('leader_hp'),
       this.getNumber('leader_base_encounter_chance'),
-      this.getNumber('leader_travel_ticks_per_location')
+      this.getNumber('leader_travel_ticks_per_location'),
+      this.getObject('wandering')
     ]);
 
     return {
@@ -207,7 +208,8 @@ export class ConfigRepository {
         hp: leaderHp ?? 100,
         base_encounter_chance: leaderEncounter ?? 0.3,
         travel_ticks_per_location: leaderTravel ?? 20
-      }
+      },
+      wandering: wandering ?? { enabled: true, speed: 80, minSteps: 3, maxSteps: 6, waitDurationMin: 2000, waitDurationMax: 4000, maxDistanceFromCenter: 10 }
     };
   }
 }

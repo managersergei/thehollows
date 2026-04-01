@@ -169,7 +169,8 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
     return;
   }
 
-  log.debug('renderer', `=== renderUnits: ${units.length} юнитов, mapOffsetX=${mapOffsetX}, mapOffsetY=${mapOffsetY} ===`);
+  log.debug('renderer', `=== renderUnits: ${units.length} юнитов, mapOffsetX=${mapOffsetX}, mapOffsetY=${mapOffsetY}, canvas=${canvas?.width}x${canvas?.height} ===`);
+  log.info('renderer', `Юниты: ${units.map(u => `${u.id}(x=${u.x},y=${u.y},rX=${Math.round(u.renderX||0)},rY=${Math.round(u.renderY||0)})`).join(', ')}`);
 
   // Сортируем юнитов по глубине (изометрический порядок)
   const sortedUnits = [...units].sort((a, b) => {
@@ -180,7 +181,10 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
   let drawnUnits = 0;
   for (const unit of sortedUnits) {
     // Пропускаем мёртвых юнитов
-    if (unit.status === UNIT_STATUS.DEAD) continue;
+    if (unit.status === UNIT_STATUS.DEAD) {
+      log.debug('renderer', `Юнит ${unit.id} пропущен: DEAD`);
+      continue;
+    }
 
     // Пропускаем юнитов без координат (на всякий случай)
     if (unit.x === undefined || unit.y === undefined) {
@@ -191,20 +195,32 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
     let screenX, screenY;
     
     // Используем пиксельные координаты если юнит в движении (movement.js)
-    if (unit.renderX !== undefined && unit.renderY !== undefined) {
+    // ВАЖНО: если renderX/Y равны 0 — пересчитываем из tile координат
+    // Это защита от случая когда юнит стоит и цель не установлена
+    if (unit.renderX !== undefined && unit.renderY !== undefined && (unit.renderX !== 0 || unit.renderY !== 0)) {
       screenX = unit.renderX;
       screenY = unit.renderY;
     } else {
-      // Иначе вычисляем из тайловых координат
+      // Вычисляем из тайловых координат
       const pos = tileToScreen(unit.x, unit.y);
       screenX = pos.screenX;
       screenY = pos.screenY;
+      // Обновляем renderX/Y для следующего кадра
+      unit.renderX = screenX;
+      unit.renderY = screenY;
     }
     
     const drawX = screenX + mapOffsetX;
     const drawY = screenY + mapOffsetY;
 
-    log.debug('renderer', `Рисую юнита ${unit.id}: tile=(${unit.x},${unit.y}), screen=(${Math.round(screenX)},${Math.round(screenY)}), draw=(${Math.round(drawX)},${Math.round(drawY)}), animator=${!!unit.animator}, loaded=${unit.animator?.isLoaded()}, unitImage=${!!unitImage}`);
+    // Проверяем что юнит в пределах canvas
+    const inBounds = drawX > -64 && drawX < canvas.width + 64 && drawY > -64 && drawY < canvas.height + 64;
+    log.debug('renderer', `Юнит ${unit.id}: tile=(${unit.x},${unit.y}), screen=(${Math.round(screenX)},${Math.round(screenY)}), draw=(${Math.round(drawX)},${Math.round(drawY)}), inBounds=${inBounds}, animator=${!!unit.animator}, loaded=${unit.animator?.isLoaded()}`);
+
+    if (!inBounds) {
+      log.debug('renderer', `Юнит ${unit.id} вне canvas, пропускаю`);
+      continue;
+    }
 
     // Рисуем юнита с аниматором если доступен
     if (unit.animator && unit.animator.isLoaded()) {
@@ -233,7 +249,7 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
       drawnUnits++;
     }
   }
-  log.debug('renderer', `=== renderUnits завершён: нарисовано ${drawnUnits} юнитов из ${sortedUnits.length} живых ===`);
+  log.info('renderer', `=== renderUnits: нарисовано ${drawnUnits} юнитов ===`);
 }
 
 /**

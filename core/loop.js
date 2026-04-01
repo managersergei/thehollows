@@ -26,7 +26,6 @@ import { updateMovement }      from '../systems/movement.js';
 import { checkScripts }        from '../events/scripts.js';
 // import { render }              from '../ui/renderer.js';
 import { updateHUD }            from '../ui/hud/index.js';
-import { renderMap }            from '../ui/map/renderer.js';
 
 export class GameLoop {
   constructor(config) {

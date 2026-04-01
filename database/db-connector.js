@@ -5,7 +5,7 @@ import { openDB } from 'idb';
 import { log } from '../utils/logger.js';
 
 const DB_NAME = 'the-hollows';
-const DB_VERSION = 2;
+const DB_VERSION = 4;
 
 let db = null;
 
