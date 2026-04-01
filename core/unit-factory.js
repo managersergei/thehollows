@@ -38,7 +38,8 @@ export function getClassStats(unitClass) {
 }
 
 // Получить случайную позицию рядом с центром карты
-function getRandomPositionNearCenter() {
+// @param {Set} occupiedPositions — Set с занятыми позициями вида "x,y"
+function getRandomPositionNearCenter(occupiedPositions = null) {
   const config = getTileConfig();
   if (!config || !config.map) {
     // Fallback: центр видимой области если карта ещё не инициализирована
@@ -48,17 +49,46 @@ function getRandomPositionNearCenter() {
   const { centerX, centerY, visibleRadius } = config.map;
   const offset = Math.min(2, Math.max(1, Math.floor(visibleRadius / 5)));
   
-  return {
-    x: centerX + Math.floor(Math.random() * (offset * 2 + 1)) - offset,
-    y: centerY + Math.floor(Math.random() * (offset * 2 + 1)) - offset,
-  };
+  // Пытаемся найти свободную позицию (максимум 10 попыток)
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const x = centerX + Math.floor(Math.random() * (offset * 2 + 1)) - offset;
+    const y = centerY + Math.floor(Math.random() * (offset * 2 + 1)) - offset;
+    
+    const posKey = `${x},${y}`;
+    
+    // Если позиция свободна или нет проверки занятых позиций
+    if (!occupiedPositions || !occupiedPositions.has(posKey)) {
+      return { x, y };
+    }
+  }
+  
+  // Fallback: если все позиции заняты — ищем любую точку в радиусе
+  for (let x = centerX - offset; x <= centerX + offset; x++) {
+    for (let y = centerY - offset; y <= centerY + offset; y++) {
+      const posKey = `${x},${y}`;
+      if (!occupiedPositions || !occupiedPositions.has(posKey)) {
+        return { x, y };
+      }
+    }
+  }
+  
+  // Крайний fallback: просто центр
+  return { x: centerX, y: centerY };
 }
 
 // Создаёт нового юнита с заданными параметрами
 export function createUnit(state, unitClass, unitSex, age = UNIT_AGE.ADULT) {
   const stats = getClassStats(unitClass);
   const maxHpMultiplier = _unitsData?.defaults?.maxHpMultiplier || 1.0;
-  const { x, y } = getRandomPositionNearCenter();
+  
+  // Собрать занятые позиции из существующих юнитов
+  const occupiedPositions = new Set(
+    state.units
+      .filter(u => u.status !== UNIT_STATUS.DEAD && u.x !== undefined)
+      .map(u => `${u.x},${u.y}`)
+  );
+  
+  const { x, y } = getRandomPositionNearCenter(occupiedPositions);
 
   return {
     id:         generateUnitId(state),
