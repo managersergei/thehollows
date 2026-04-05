@@ -886,10 +886,26 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
 
 Система отвечает за брождение юнитов по карте:
 - Состояния: `IDLE` → `WANDERING` → `MOVING` → `WANDERING`
-- Генерация случайного маршрута (3-6 точек, BFS валидация)
+- Генерация случайного маршрута (3-6 точек, валидация)
 - Плавное движение со скоростью из конфига (по умолчанию 80 пикселей/сек)
 - Паузы между перемещениями (2-4 секунды)
 - Анимация спрайтов синхронизирована с движением через `updateByDistance()`
+
+**MAP_GRID — единый источник правды о проходимости тайлов**
+
+Все проверки проходимости проходят через `isTileWalkable()` из `core/tile-map.js`:
+- Деревья — уже в MAP_GRID
+- Здания — уже в MAP_GRID
+- Юниты — проверяются отдельно через `getOccupiedPositions()`
+
+**Логика проверки проходимости (как в bloggame):**
+```
+generateRandomRoute():
+  1. neighbors = getNeighbors(current)
+  2. valid = neighbors.filter(isTileWalkable)  // ← MAP_GRID
+  3. valid = valid.filter(n => !occupiedPositions.has(n))  // юниты
+  4. Если valid пуст → маршрут невозможен
+```
 
 **Поля юнита для движения:**
 ```javascript
@@ -924,12 +940,13 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
 }
 ```
 
- **Основные функции:**
- - `updateMovement(state, deltaMs)` — главная функция, вызывается из loop.js
- - `generateRandomRoute(startTile, prevTile, occupiedPositions)` — генерация маршрута
- - `findPath(from, to)` — BFS поиск кратчайшего пути
- - `validateRoute(waypoints, occupiedPositions)` — валидация маршрута
- - `setWanderingConfig(config)` — установка конфига из main.js
+**Основные функции:**
+- `updateMovement(state, deltaMs)` — главная функция, вызывается из loop.js
+- `generateRandomRoute(startTile, prevTile, unitPositions)` — генерация маршрута
+- `findPath(from, to)` — BFS поиск кратчайшего пути
+- `validateRoute(waypoints, occupiedPositions)` — валидация маршрута
+- `isTileValid(x, y)` — проверка проходимости через MAP_GRID
+- `setWanderingConfig(config)` — установка конфига из main.js
 
  **Жизненный цикл движения юнита:**
 

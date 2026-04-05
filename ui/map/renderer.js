@@ -2,7 +2,7 @@
 // Canvas-based рендеринг изометрической карты.
 // Рисует тайлы с учётом видимости и тумана войны.
 
-import { tileToScreen, getTileConfig, isTileVisible, isTileInFog } from '../../core/tile-map.js';
+import { tileToScreen, getTileConfig, isTileVisible, isTileInFog, getMapGrid } from '../../core/tile-map.js';
 import { log } from '../../utils/logger.js';
 import { gameState } from '../../core/state.js';
 import { UNIT_STATUS } from '../../utils/constants.js';
@@ -11,7 +11,9 @@ let canvas = null;
 let ctx = null;
 let tileImage = null;
 let unitImage = null;
+let treeImage = null;
 let isInitialized = false;
+let showMapGridDebug = false;
 
 /**
  * Инициализировать рендерер карты
@@ -69,6 +71,22 @@ export async function initMapRenderer(canvasId, mapConfig) {
   } catch (err) {
     log.warn('map-renderer', `Спрайт юнита не загружен: ${err.message}`);
     unitImage = null;
+  }
+
+  // Загрузить спрайт дерева
+  try {
+    treeImage = new Image();
+    treeImage.src = 'assets/images/resources/wood/tree.png';
+    
+    await new Promise((resolve, reject) => {
+      treeImage.onload = resolve;
+      treeImage.onerror = () => reject(new Error('Не удалось загрузить спрайт дерева'));
+    });
+    
+    log.info('map-renderer', 'Спрайт дерева загружен');
+  } catch (err) {
+    log.warn('map-renderer', `Спрайт дерева не загружен: ${err.message}`);
+    treeImage = null;
   }
 
   isInitialized = true;
@@ -150,10 +168,106 @@ export function renderMap(tiles) {
       ctx.fillRect(drawX, drawY, config.tile.width, config.tile.height);
       ctx.globalAlpha = 1.0;
     }
+    
+    // DEBUG: показать координаты тайла по центру
+    if (showMapGridDebug) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '10px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${tile.x},${tile.y}`, drawX + config.tile.width/2, drawY + config.tile.height/2);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+    }
   }
 
+  // Отрисовка деревьев (после тайлов, перед юнитами — изометрическая глубина)
+  // Ромбы рисуются Внутри renderTrees вместе с деревьями для точного совпадения координат
+  renderTrees(mapOffsetX, mapOffsetY, config);
+  
   // Отрисовка юнитов
   renderUnits(mapOffsetX, mapOffsetY, config);
+  
+  // renderMapGridDebug теперь не нужен - ромбы рисуются внутри renderTrees
+}
+
+/**
+ * Отрисовка деревьев и индикаторов заблокированных тайлов
+ * Простая логика: дерево на (x,y) → ромб на (x,y)
+ * @param {number} mapOffsetX — смещение карты по X
+ * @param {number} mapOffsetY — смещение карты по Y
+ * @param {Object} config — конфигурация карты
+ */
+function renderTrees(mapOffsetX, mapOffsetY, config) {
+  const trees = gameState.trees;
+  if (!trees || trees.length === 0) return;
+  
+  // DEBUG: показываем координаты для диагностики
+  if (showMapGridDebug) {
+    console.log('=== renderTrees ===');
+    for (let i = 0; i < Math.min(3, trees.length); i++) {
+      const t = trees[i];
+      console.log(`Дерево ${t.id}: tile=(${t.x},${t.y})`);
+    }
+  }
+  
+  // Для изометрической сортировки (depth sorting)
+  // Сортируем только для правильного порядка отрисовки - не меняет координаты!
+  const sortedTrees = [...trees].sort((a, b) => (a.x + a.y) - (b.x + b.y));
+  
+  // Рисуем деревья и ромбы - координаты используются напрямую без изменений
+  for (const tree of sortedTrees) {
+    // Координаты берём ровно такими, какие есть в state.trees
+    const tileX = tree.x;
+    const tileY = tree.y;
+    
+    // Преобразуем в экранные координаты для отрисовки
+    const { screenX, screenY } = tileToScreen(tileX, tileY);
+    const drawX = screenX + mapOffsetX;
+    const drawY = screenY + mapOffsetY;
+    
+    // DEBUG: показываем координаты для сверки
+    if (showMapGridDebug) {
+      console.log(`[${tree.id}] tile=(${tileX},${tileY}) → draw=(${drawX.toFixed(0)},${drawY.toFixed(0)})`);
+    }
+    
+    // Пропускаем если вне canvas
+    if (drawX < -64 || drawX > canvas.width + 64 || drawY < -64 || drawY > canvas.height + 64) continue;
+    
+    // Рисуем красный ромб - индикатор заблокированного тайла
+    if (showMapGridDebug) {
+      const tileW = config.tile.width;
+      const tileH = config.tile.height;
+      
+      ctx.fillStyle = '#ff0000';
+      ctx.globalAlpha = 0.6;
+      ctx.beginPath();
+      ctx.moveTo(drawX, drawY - tileH/2);
+      ctx.lineTo(drawX + tileW/2, drawY);
+      ctx.lineTo(drawX, drawY + tileH/2);
+      ctx.lineTo(drawX - tileW/2, drawY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1.0;
+      
+      // Координаты тайла под ромбом
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 12px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`(${tileX},${tileY})`, drawX, drawY);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+    }
+    
+    // Рисуем дерево
+    if (treeImage) {
+      ctx.drawImage(treeImage, drawX, drawY - config.tile.height / 2);
+    } else {
+      ctx.fillStyle = '#228b22';
+      ctx.fillRect(drawX, drawY - 32, 32, 32);
+    }
+  }
 }
 
 /**
@@ -164,13 +278,7 @@ export function renderMap(tiles) {
  */
 function renderUnits(mapOffsetX, mapOffsetY, config) {
   const units = gameState.units;
-  if (!units || units.length === 0) {
-    log.debug('renderer', 'Нет юнитов для отрисовки');
-    return;
-  }
-
-  log.debug('renderer', `=== renderUnits: ${units.length} юнитов, mapOffsetX=${mapOffsetX}, mapOffsetY=${mapOffsetY}, canvas=${canvas?.width}x${canvas?.height} ===`);
-  log.info('renderer', `Юниты: ${units.map(u => `${u.id}(x=${u.x},y=${u.y},rX=${Math.round(u.renderX||0)},rY=${Math.round(u.renderY||0)})`).join(', ')}`);
+  if (!units || units.length === 0) return;
 
   // Сортируем юнитов по глубине (изометрический порядок)
   const sortedUnits = [...units].sort((a, b) => {
@@ -181,30 +289,21 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
   let drawnUnits = 0;
   for (const unit of sortedUnits) {
     // Пропускаем мёртвых юнитов
-    if (unit.status === UNIT_STATUS.DEAD) {
-      log.debug('renderer', `Юнит ${unit.id} пропущен: DEAD`);
-      continue;
-    }
+    if (unit.status === UNIT_STATUS.DEAD) continue;
 
-    // Пропускаем юнитов без координат (на всякий случай)
-    if (unit.x === undefined || unit.y === undefined) {
-      log.debug('renderer', `Юнит ${unit.id} пропущен: нет координат`);
-      continue;
-    }
+    // Пропускаем юнитов без координат
+    if (unit.x === undefined || unit.y === undefined) continue;
 
     let screenX, screenY;
     
-    // Используем пиксельные координаты если юнит в движении (movement.js)
-    // ТОЛЬКО читаем — movement.js источник правды для renderX/Y
+    // Используем пиксельные координаты если юнит в движении
     if (unit.renderX !== undefined && unit.renderY !== undefined && (unit.renderX !== 0 || unit.renderY !== 0)) {
       screenX = unit.renderX;
       screenY = unit.renderY;
     } else {
-      // Fallback: вычисляем из тайловых координат (для новых юнитов)
       const pos = tileToScreen(unit.x, unit.y);
       screenX = pos.screenX;
       screenY = pos.screenY;
-      // НЕ обновляем renderX/Y — movement.js источник правды!
     }
     
     const drawX = screenX + mapOffsetX;
@@ -212,18 +311,12 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
 
     // Проверяем что юнит в пределах canvas
     const inBounds = drawX > -64 && drawX < canvas.width + 64 && drawY > -64 && drawY < canvas.height + 64;
-    log.debug('renderer', `Юнит ${unit.id}: tile=(${unit.x},${unit.y}), screen=(${Math.round(screenX)},${Math.round(screenY)}), draw=(${Math.round(drawX)},${Math.round(drawY)}), inBounds=${inBounds}, animator=${!!unit.animator}, loaded=${unit.animator?.isLoaded()}`);
 
-    if (!inBounds) {
-      log.debug('renderer', `Юнит ${unit.id} вне canvas, пропускаю`);
-      continue;
-    }
+    if (!inBounds) continue;
 
     // Рисуем юнита с аниматором если доступен
     if (unit.animator && unit.animator.isLoaded()) {
-      // Используем SpriteAnimator для анимации
       const facing = unit.facing || 1;
-      // Размер спрайта по умолчанию 64x64 (можно настроить в аниматоре)
       const spriteWidth = config.tile?.width || 64;
       const spriteHeight = config.tile?.height || 64;
       
@@ -234,11 +327,9 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
       });
       drawnUnits++;
     } else if (unitImage) {
-      // Fallback: рисуем статичный спрайт если аниматор недоступен
       ctx.drawImage(unitImage, drawX, drawY);
       drawnUnits++;
     } else {
-      // Fallback: цветной круг если нет спрайта
       ctx.fillStyle = '#e74c3c';
       ctx.beginPath();
       ctx.arc(drawX + 16, drawY + 16, 8, 0, Math.PI * 2);
@@ -246,7 +337,6 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
       drawnUnits++;
     }
   }
-  log.info('renderer', `=== renderUnits: нарисовано ${drawnUnits} юнитов ===`);
 }
 
 /**
@@ -268,4 +358,16 @@ export function resizeMapCanvas(width, height) {
  */
 export function getMapCanvas() {
   return canvas;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// DEBUG: Визуализация MAP_GRID (клавиша G)
+// ═══════════════════════════════════════════════════════════════════
+
+/**
+ * Переключить режим отладки MAP_GRID
+ */
+export function toggleMapGridDebug() {
+  showMapGridDebug = !showMapGridDebug;
+  log.info('map-renderer', `MAP_GRID debug: ${showMapGridDebug ? 'ON' : 'OFF'}`);
 }

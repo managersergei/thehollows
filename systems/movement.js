@@ -3,7 +3,7 @@
 // Вызывается из loop.js после updateUnits().
 
 import { UNIT_STATUS, UNIT_AGE } from '../utils/constants.js';
-import { getTileConfig, tileToScreen } from '../core/tile-map.js';
+import { getTileConfig, tileToScreen, isTileWalkable } from '../core/tile-map.js';
 import { log } from '../utils/logger.js';
 import { randomBetween } from '../utils/math.js';
 
@@ -38,34 +38,14 @@ export function setWanderingConfig(config) {
 }
 
 /**
- * Проверить является ли тайл проходимым
+ * Проверить является ли тайл проходимым (использует MAP_GRID).
+ * Единая точка проверки — MAP_GRID уже содержит информацию о деревьях и зданиях.
  * @param {number} x — координата X на сетке
  * @param {number} y — координата Y на сетке
- * @returns {boolean} true если тайл в пределах карты
+ * @returns {boolean} true если тайл проходим
  */
-export function isValidTile(x, y) {
-  const config = getTileConfig();
-  if (!config || !config.map) return false;
-  
-  const totalSize = config.map.totalSize;
-  return x >= 0 && x < totalSize && y >= 0 && y < totalSize;
-}
-
-/**
- * Проверить находится ли тайл в пределах допустимого радиуса от центра
- * @param {number} x — координата X
- * @param {number} y — координата Y
- * @returns {boolean} true если в пределах
- */
-export function isWithinRadius(x, y) {
-  const config = getTileConfig();
-  if (!config || !config.map) return false;
-  
-  const { centerX, centerY, visibleRadius } = config.map;
-  const maxDist = wanderingConfig?.maxDistanceFromCenter || visibleRadius;
-  
-  const distance = Math.sqrt(Math.pow(x - centerX, 2) + Math.pow(y - centerY, 2));
-  return distance <= maxDist;
+export function isTileValid(x, y) {
+  return isTileWalkable(x, y);
 }
 
 /**
@@ -85,7 +65,7 @@ function tilesEqual(t1, t2) {
  * @returns {boolean}
  */
 export function isPathPossible(from, to) {
-  if (!isValidTile(from.x, from.y) || !isValidTile(to.x, to.y)) {
+  if (!isTileValid(from.x, from.y) || !isTileValid(to.x, to.y)) {
     return false;
   }
   
@@ -116,7 +96,7 @@ export function isPathPossible(from, to) {
         return true;
       }
       
-      if (!visited.has(key) && isValidTile(neighbor.x, neighbor.y)) {
+      if (!visited.has(key) && isTileValid(neighbor.x, neighbor.y)) {
         visited.add(key);
         queue.push(neighbor);
       }
@@ -133,7 +113,7 @@ export function isPathPossible(from, to) {
  * @returns {Array} массив точек пути [{x, y}, ...]
  */
 export function findPath(from, to) {
-  if (!isValidTile(from.x, from.y) || !isValidTile(to.x, to.y)) {
+  if (!isTileValid(from.x, from.y) || !isTileValid(to.x, to.y)) {
     return [];
   }
   
@@ -171,7 +151,7 @@ export function findPath(from, to) {
     for (const neighbor of neighbors) {
       const key = `${neighbor.x},${neighbor.y}`;
       
-      if (!visited.has(key) && isValidTile(neighbor.x, neighbor.y)) {
+      if (!visited.has(key) && isTileValid(neighbor.x, neighbor.y)) {
         visited.add(key);
         cameFrom.set(key, current);
         queue.push(neighbor);
@@ -185,7 +165,7 @@ export function findPath(from, to) {
 /**
  * Валидировать маршрут (проверить что все точки проходимы и связаны)
  * @param {Array} waypoints — массив [{x, y}, ...]
- * @param {Set} occupiedPositions — Set занятых позиций "x,y"
+ * @param {Set} occupiedPositions — Set занятых позиций "x,y" (только юниты)
  * @returns {Object} {valid: boolean, errors: Array}
  */
 export function validateRoute(waypoints, occupiedPositions = null) {
@@ -202,19 +182,19 @@ export function validateRoute(waypoints, occupiedPositions = null) {
     return { valid: true, errors: [] };
   }
   
-  // Проверяем каждый тайл
+  // Проверяем каждый тайл через MAP_GRID (деревья и здания уже там)
   for (let i = 0; i < waypoints.length; i++) {
     const wp = waypoints[i];
     
-    if (!isValidTile(wp.x, wp.y)) {
-      errors.push(`Тайл ${i} (x:${wp.x}, y:${wp.y}) вне карты`);
+    if (!isTileValid(wp.x, wp.y)) {
+      errors.push(`Тайл ${i} (x:${wp.x}, y:${wp.y}) непроходим (дерево/здание)`);
     }
     
-    // Проверяем занятость (кроме точки 0 — стартовая, и последней точки — юнит может прийти на занятый тайл)
-    if (occupiedPositions && i > 0 && i < waypoints.length - 1) {
+    // Проверяем занятость другими юнитами (кроме точки 0 — стартовая)
+    if (occupiedPositions && i > 0) {
       const posKey = `${wp.x},${wp.y}`;
       if (occupiedPositions.has(posKey)) {
-        errors.push(`Тайл ${i} (x:${wp.x}, y:${wp.y}) занят`);
+        errors.push(`Тайл ${i} (x:${wp.x}, y:${wp.y}) занят юнитом`);
       }
     }
   }
@@ -246,28 +226,38 @@ export function validateRoute(waypoints, occupiedPositions = null) {
 }
 
 /**
- * Собрать занятые позиции из живых юнитов
- * @param {Array} units — массив юнитов
+ * Получить позиции только юнитов
+ * @param {Object} state — gameState
  * @param {string} excludeUnitId — ID юнита которого нужно исключить
- * @returns {Set} Set с позициями "x,y"
+ * @returns {Set} Set с позициями юнитов "x,y"
  */
-export function getOccupiedPositions(units, excludeUnitId = null) {
-  return new Set(
-    units
-      .filter(u => u.id !== excludeUnitId && u.status !== UNIT_STATUS.DEAD && u.x !== undefined)
-      .map(u => `${u.x},${u.y}`)
-  );
+export function getOccupiedPositions(state, excludeUnitId = null) {
+  const occupied = new Set();
+  
+  // Только юниты (исключая мёртвых и указанный ID)
+  if (state.units) {
+    for (const u of state.units) {
+      if (u.id !== excludeUnitId && u.status !== UNIT_STATUS.DEAD && u.x !== undefined) {
+        occupied.add(`${u.x},${u.y}`);
+      }
+    }
+  }
+  
+  log.debug('movement', `getOccupiedPositions: total=${occupied.size}`, [...occupied]);
+  return occupied;
 }
 
 /**
- * Сгенерировать рандомный маршрут от стартовой точки
+ * Сгенерировать рандомный маршрут от стартовой точки.
+ * Использует MAP_GRID для проверки проходимости тайлов (деревья и здания уже там).
  * @param {Object} startTile — стартовая точка {x, y}
  * @param {Object} prevTile — предыдущая точка (чтобы не возвращаться)
- * @param {Set} occupiedPositions — занятые позиции
+ * @param {Set} unitPositions — позиции других юнитов (динамические)
  * @returns {Array} массив точек [{x, y}, ...]
  */
-export function generateRandomRoute(startTile, prevTile = null, occupiedPositions = null) {
-  if (!isValidTile(startTile.x, startTile.y)) {
+export function generateRandomRoute(startTile, prevTile = null, unitPositions = null) {
+  // Проверяем стартовую точку через MAP_GRID
+  if (!isTileValid(startTile.x, startTile.y)) {
     log.warn('movement', 'Стартовая точка непроходима:', startTile);
     return [startTile];
   }
@@ -280,7 +270,7 @@ export function generateRandomRoute(startTile, prevTile = null, occupiedPosition
   let prev = prevTile;
   
   for (let i = 0; i < steps; i++) {
-    // Находим всех проходимых соседей
+    // Находим всех соседей
     const neighbors = [
       { x: current.x - 1, y: current.y },
       { x: current.x + 1, y: current.y },
@@ -288,10 +278,8 @@ export function generateRandomRoute(startTile, prevTile = null, occupiedPosition
       { x: current.x, y: current.y + 1 },
     ];
     
-    // Фильтруем: только в пределах карты (убрали isWithinRadius - юниты могут бродить по всей карте)
-    let validNeighbors = neighbors.filter(n => 
-      isValidTile(n.x, n.y)
-    );
+    // Фильтруем через MAP_GRID (деревья и здания уже учтены!)
+    let validNeighbors = neighbors.filter(n => isTileValid(n.x, n.y));
     
     // Исключаем предыдущую точку если она есть
     if (prev && !tilesEqual(prev, startTile)) {
@@ -304,9 +292,12 @@ export function generateRandomRoute(startTile, prevTile = null, occupiedPosition
       validNeighbors = validNeighbors.filter(n => !tilesEqual(n, startTile));
     }
     
-    // Исключаем занятые позиции
-    if (occupiedPositions) {
-      validNeighbors = validNeighbors.filter(n => !occupiedPositions.has(`${n.x},${n.y}`));
+    // Исключаем позиции других юнитов (только они — динамические)
+    if (unitPositions) {
+      validNeighbors = validNeighbors.filter(n => {
+        const key = `${n.x},${n.y}`;
+        return !unitPositions.has(key);
+      });
     }
     
     // Исключаем точки которые уже были в маршруте
@@ -319,18 +310,11 @@ export function generateRandomRoute(startTile, prevTile = null, occupiedPosition
     
     // Выбираем случайного соседа
     const next = validNeighbors[Math.floor(Math.random() * validNeighbors.length)];
-    
-    if (!isValidTile(next.x, next.y)) {
-      log.warn('movement', `Ошибка: выбран невалидный сосед (${next.x},${next.y})`);
-      break;
-    }
-    
     route.push(next);
     prev = current;
     current = next;
   }
   
-  log.debug('movement', `Сгенерирован маршрут: ${route.length} точек`, route);
   return route;
 }
 
@@ -345,7 +329,6 @@ function setAnimatorState(unit, state) {
   if (unit.animatorState !== state) {
     unit.animator.setState(state);
     unit.animatorState = state;
-    log.debug('movement', `Юнит ${unit.id} анимация: ${state}`);
   }
 }
 
@@ -357,20 +340,24 @@ function setAnimatorState(unit, state) {
 export function updateMovement(state, deltaMs) {
   // Пропускаем если выключено
   if (!wanderingConfig || !wanderingConfig.enabled) {
-    log.debug('movement', `wandering выключен или конфиг пуст: enabled=${wanderingConfig?.enabled}`);
     return;
   }
   
-  log.debug('movement', `=== updateMovement начало: ${state.units.length} юнитов, deltaMs=${deltaMs} ===`);
-  
-  const occupiedPositions = getOccupiedPositions(state.units);
+  // DEBUG: показать позиции всех юнитов
+  log.debug('movement', `Юниты в occupiedPositions:`);
+  for (const u of state.units) {
+    log.debug('movement', `  ${u.id}: (${u.x},${u.y}), status=${u.status}`);
+  }
   
   for (const unit of state.units) {
+    // Получаем позиции других юнитов (деревья и здания уже в MAP_GRID)
+    const unitPositions = getOccupiedPositions(state, unit.id);
+    
     // Пропускаем мёртвых и детей
     if (unit.status === UNIT_STATUS.DEAD) continue;
     if (unit.age === UNIT_AGE.CHILD) continue;
     
-    // Пропускаем юнитов которые чем-то заняты (кроме IDLE, WANDERING, MOVING)
+    // Пропускаем юнитов которые чем-то заняты
     if (unit.status !== UNIT_STATUS.IDLE && unit.status !== UNIT_STATUS.WANDERING && unit.status !== UNIT_STATUS.MOVING) {
       continue;
     }
@@ -387,9 +374,7 @@ export function updateMovement(state, deltaMs) {
         isWaiting: true,
         lastTile: null
       };
-      // Переводим в режим WANDERING
       unit.status = UNIT_STATUS.WANDERING;
-      log.debug('movement', `Юнит ${unit.id} начал ожидание перед брождением`);
       continue;
     }
     
@@ -397,7 +382,6 @@ export function updateMovement(state, deltaMs) {
     
     // 1. Если ждёт — уменьшаем таймер
     if (mv.isWaiting) {
-      // Устанавливаем анимацию idle пока ждём
       setAnimatorState(unit, 'idle');
       
       mv.waitTimer -= deltaMs;
@@ -407,32 +391,29 @@ export function updateMovement(state, deltaMs) {
         mv.waitTimer = 0;
         mv.currentPath = [];
         
-        // Генерируем маршрут
+        // Генерируем маршрут (деревья и здания учтены в MAP_GRID)
         const startTile = { x: unit.x, y: unit.y };
         let route = null;
         let validation = null;
         let attempts = 0;
         
         do {
-          route = generateRandomRoute(startTile, mv.lastTile, occupiedPositions);
-          validation = validateRoute(route, occupiedPositions);
+          route = generateRandomRoute(startTile, mv.lastTile, unitPositions);
+          validation = validateRoute(route, unitPositions);
           attempts++;
         } while (!validation.valid && attempts < 10);
         
         if (!validation.valid) {
-          log.warn('movement', `Не удалось сгенерировать маршрут для ${unit.id}:`, validation.errors);
+          log.warn('movement', `Не удалось сгенерировать валидный маршрут для ${unit.id}:`, validation.errors);
           mv.isWaiting = true;
           mv.waitTimer = randomBetween(2000, 4000);
           continue;
         }
         
-        // Сохраняем маршрут (исключаем стартовую точку)
         mv.currentPath = route.slice(1);
         mv.pathStep = 0;
         mv.lastTile = route[route.length - 1];
         unit.status = UNIT_STATUS.MOVING;
-        
-        log.debug('movement', `Юнит ${unit.id} начал движение по маршруту: ${mv.currentPath.length} точек`);
       }
       continue;
     }
@@ -445,13 +426,13 @@ export function updateMovement(state, deltaMs) {
       let attempts = 0;
       
       do {
-        route = generateRandomRoute(startTile, mv.lastTile, occupiedPositions);
-        validation = validateRoute(route, occupiedPositions);
+        route = generateRandomRoute(startTile, mv.lastTile, unitPositions);
+        validation = validateRoute(route, unitPositions);
         attempts++;
       } while (!validation.valid && attempts < 3);
       
       if (!validation.valid) {
-        log.warn('movement', `Не удалось сгенерировать маршрут для ${unit.id}`);
+        log.warn('movement', `Не удалось сгенерировать валидный маршрут для ${unit.id}:`, validation.errors);
         mv.isWaiting = true;
         mv.waitTimer = randomBetween(2000, 4000);
         unit.status = UNIT_STATUS.WANDERING;
@@ -470,7 +451,6 @@ export function updateMovement(state, deltaMs) {
     const nextStep = mv.currentPath[mv.pathStep];
     
     if (!nextStep || mv.pathStep >= mv.currentPath.length) {
-      // Достигли конца пути
       mv.currentPath = [];
       mv.isWaiting = true;
       mv.waitTimer = randomBetween(
@@ -478,82 +458,54 @@ export function updateMovement(state, deltaMs) {
         wanderingConfig.waitDurationMax || 4000
       );
       unit.status = UNIT_STATUS.WANDERING;
-      // Устанавливаем анимацию idle при остановке
       setAnimatorState(unit, 'idle');
-      log.debug('movement', `Юнит ${unit.id} завершил маршрут, ожидание ${mv.waitTimer}мс`);
       continue;
     }
     
-    // Проверяем что tile-map инициализирован
     const tileConfig = getTileConfig();
     if (!tileConfig) {
-      // Пропускаем если карта ещё не готова
       continue;
     }
     
-    // Вычисляем целевую позицию в пикселях
     let targetPixel;
     try {
       targetPixel = tileToScreen(nextStep.x, nextStep.y);
     } catch (e) {
-      log.warn('movement', `Ошибка tileToScreen: ${e.message}`);
       continue;
     }
     
-    // Устанавливаем анимацию walk при движении
     setAnimatorState(unit, 'walk');
     
-    // Устанавливаем направление (facing) для поворота спрайта
     const dx = targetPixel.screenX - (unit.renderX || 0);
     if (dx < 0) {
-      unit.facing = -1; // влево
+      unit.facing = -1;
     } else if (dx > 0) {
-      unit.facing = 1;  // вправо
+      unit.facing = 1;
     }
     
-    // Устанавливаем ЦЕЛЬ для интерполяции в render-loop.js
-    // Если цель уже установлена и совпадает - не меняем
-    // Если цель новая - сбрасываем прогресс
     const isNewTarget = (mv.targetRenderX !== targetPixel.screenX || mv.targetRenderY !== targetPixel.screenY);
     if (isNewTarget) {
       mv.targetRenderX = targetPixel.screenX;
       mv.targetRenderY = targetPixel.screenY;
       mv.interpolationProgress = 0;
-      
-      // Сохраняем начальную позицию для интерполяции (НЕ меняем renderX/Y сразу!)
       mv.startRenderX = unit.renderX;
       mv.startRenderY = unit.renderY;
-      
-      // НЕ прыгаем на цель сразу! render-loop.js сделает интерполяцию
-      // unit.renderX/Y остается для плавного движения
-      
-      log.debug('movement', `Юнит ${unit.id} новая цель: (${targetPixel.screenX}, ${targetPixel.screenY}), интерполяция в render-loop`);
     }
     
-    // Проверяем флаг stepComplete от render-loop — это СИНХРОННЫЙ способ!
     if (mv.stepComplete) {
-      // Юнит на месте — обновляем только tile координаты
       unit.x = nextStep.x;
       unit.y = nextStep.y;
       
       mv.pathStep++;
-      mv.stepComplete = false; // Сбрасываем флаг
+      mv.stepComplete = false;
       
-      // Обновляем занятые позиции
-      occupiedPositions.delete(`${unit.x},${unit.y}`);
-      occupiedPositions.add(`${nextStep.x},${nextStep.y}`);
-      
-      log.debug('movement', `Юнит ${unit.id} достиг тайла (${nextStep.x},${nextStep.y}), шаг ${mv.pathStep}`);
-      // Продолжаем обрабатывать следующий шаг
+      // НЕ изменяем occupiedPositions - это влияет на других юнитов в том же цикле!
+      // Позиция юнита уже учтена при генерации маршрута
     }
     
-    // Расстояние для анимации (для справки)
-    const dist = Math.sqrt(
+    mv.distanceToTarget = Math.sqrt(
       Math.pow(targetPixel.screenX - (unit.renderX || 0), 2) +
       Math.pow(targetPixel.screenY - (unit.renderY || 0), 2)
     );
-    
-    // Расстояние для анимации (для справки, используется в render-loop)
-    mv.distanceToTarget = dist;
   }
 }
