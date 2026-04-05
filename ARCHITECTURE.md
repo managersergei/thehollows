@@ -952,41 +952,99 @@ Game Loop (1 сек)          Render Loop (60 FPS)
 
 ### Источник правды: renderX/renderY
 
-**movement.js — единственный источник правды для `renderX/Y`.**
+**movement.js — источник правды для цели интерполяции.**
 
 ```javascript
-// systems/movement.js
+// systems/movement.js — устанавливает цель
 if (mv.targetRenderX !== targetPixel.screenX || mv.targetRenderY !== targetPixel.screenY) {
   mv.targetRenderX = targetPixel.screenX;
   mv.targetRenderY = targetPixel.screenY;
   
-  // ВАЖНО: сразу обновляем renderX/Y — это источник правды для рендерера
-  unit.renderX = targetPixel.screenX;
-  unit.renderY = targetPixel.screenY;
+  // НЕ обновляем renderX/Y сразу! render-loop.js интерполирует плавно
 }
 ```
 
-**render-loop.js — только читает и обновляет анимации.**
+**movement.js — обновляет только tile координаты при достижении.**
 
 ```javascript
-// core/render-loop.js
-// movement.js уже обновляет renderX/Y — нам нужно только обновить анимацию
-function updateInterpolation(dt) {
-  // ...
-  // Вычисляем расстояние до цели для анимации
-  const dist = Math.sqrt( ... );
-  
-  // Обновляем анимацию по пройденному расстоянию
-  if (unit.animator && unit.animator.isLoaded()) {
-    unit.animator.updateByDistance(moveAmount);
-  }
+// systems/movement.js — при достижении цели
+if (renderDistX < 3 && renderDistY < 3) {
+  // Обновляем только tile координаты, НЕ renderX/Y!
+  unit.x = nextStep.x;
+  unit.y = nextStep.y;
+  // renderX/Y остаётся — render-loop продолжит интерполяцию
 }
 ```
 
+**render-loop.js — интерполирует плавно.**
+
+```javascript
+// core/render-loop.js — НЕ пишет при достижении!
+function updateInterpolation(dt) {
+  // ...
+  // Если близко к цели — просто пропускаем, НЕ телепортируем!
+  if (dist < 2) {
+    continue; // ❌ НЕ: unit.renderX = targetX;
+  }
+  
+  // Интерполируем плавно
+  const maxMove = interpolationSpeed * (dt / 1000);
+  const moveDistance = Math.min(dist, maxMove);
+  unit.renderX += (dx / dist) * moveDistance;
+  unit.renderY += (dy / dist) * moveDistance;
+}
+```
+
+**ui/map/renderer.js — только читает.**
+
+```javascript
+// ui/map/renderer.js — НЕ пишет в renderX/Y!
+function renderUnits(...) {
+  screenX = unit.renderX;
+  screenY = unit.renderY;
+  // ❌ НЕ: unit.renderX = screenX;
+}
+```
+
+### Anti-patterns (как делать НЕЛЬЗЯ)
+
+**1. Не писать в renderX/Y из render-loop.js при достижении:**
+```javascript
+// ❌ НЕПРАВИЛЬНО — телепортация!
+if (dist < 2) {
+  unit.renderX = targetX;
+  unit.renderY = targetY;
+}
+// ✅ РАВИЛЬНО — просто пропускаем
+if (dist < 2) {
+  continue;
+}
+```
+
+**2. Не писать в renderX/Y из renderer.js:**
+```javascript
+// ❌ НЕПРАВИЛЬНО — race condition!
+// НЕ: unit.renderX = screenX;
+```
+
+**3. Не телепортировать юнитов:**
+```javascript
+// ❌ НЕПРАВИЛЬНО — резкий скачок!
+// unit.renderX = targetPixel.screenX;
+// ✅ ПРАВИЛЬНО — только tile координаты
+unit.x = nextStep.x;
+unit.y = nextStep.y;
+```
+
+**Главное правило:**
+- movement.js → `targetRenderX/Y` (цель) и `x,y` (tile)
+- render-loop.js → `renderX/Y` (через интерполяцию)
+- ui/renderer.js → читает `renderX/Y`
+
 **Почему это важно:**
-- movement.js обновляет renderX/Y раз в секунду
-- render-loop.js читает их 60 раз в секунду
-- Если render-loop.js тоже писал бы в renderX/Y — был бы race condition
+- movement.js обновляет цель раз в секунду
+- render-loop.js интерполирует 60 раз в секунду
+- Если несколько систем пишут в renderX/Y → race condition = телепортация!
 
 ### Рендеринг юнитов
 
