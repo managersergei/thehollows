@@ -195,19 +195,16 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
     let screenX, screenY;
     
     // Используем пиксельные координаты если юнит в движении (movement.js)
-    // ВАЖНО: если renderX/Y равны 0 — пересчитываем из tile координат
-    // Это защита от случая когда юнит стоит и цель не установлена
+    // ТОЛЬКО читаем — movement.js источник правды для renderX/Y
     if (unit.renderX !== undefined && unit.renderY !== undefined && (unit.renderX !== 0 || unit.renderY !== 0)) {
       screenX = unit.renderX;
       screenY = unit.renderY;
     } else {
-      // Вычисляем из тайловых координат
+      // Fallback: вычисляем из тайловых координат (для новых юнитов)
       const pos = tileToScreen(unit.x, unit.y);
       screenX = pos.screenX;
       screenY = pos.screenY;
-      // Обновляем renderX/Y для следующего кадра
-      unit.renderX = screenX;
-      unit.renderY = screenY;
+      // НЕ обновляем renderX/Y — movement.js источник правды!
     }
     
     const drawX = screenX + mapOffsetX;

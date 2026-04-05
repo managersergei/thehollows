@@ -541,17 +541,19 @@ export function updateMovement(state, deltaMs) {
     const renderDistY = Math.abs((unit.renderY || 0) - targetPixel.screenY);
     
     // Достигли текущей точки пути (render-loop уже интерполировал)
+    // НЕ телепортируем — render-loop плавно интерполирует до цели
     if (renderDistX < 3 && renderDistY < 3) {
-      // Юнит уже на месте — обновляем tile координаты
+      // Юнит на месте — обновляем только tile координаты
       unit.x = nextStep.x;
       unit.y = nextStep.y;
-      unit.renderX = targetPixel.screenX;  // точно по центру
-      unit.renderY = targetPixel.screenY;
+      // НЕ обновляем renderX/Y — render-loop уже интерполировал!
+      // renderX/Y остаётся как есть до следующего шага
       
       mv.pathStep++;
       
-      // НЕ обнуляем цель сразу! Оставляем для следующего шага
-      // movement будет новую цель на следующий шаг пути
+      // Очищаем цель — movement.js установит новую на следующий шаг
+      mv.targetRenderX = null;
+      mv.targetRenderY = null;
       
       // Обновляем занятые позиции
       occupiedPositions.delete(`${unit.x},${unit.y}`);

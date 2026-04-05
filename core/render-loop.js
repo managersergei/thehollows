@@ -68,9 +68,8 @@ function updateInterpolation(dt) {
     const dist = Math.sqrt(dx * dx + dy * dy);
     
     // Если уже близко к цели - считаем что достигли
+    // НЕ пишем в renderX/Y — movement.js источник правды
     if (dist < 2) {
-      unit.renderX = targetX;
-      unit.renderY = targetY;
       continue;
     }
     
