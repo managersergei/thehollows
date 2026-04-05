@@ -526,11 +526,6 @@ export function updateMovement(state, deltaMs) {
       
       // НЕ прыгаем на цель сразу! render-loop.js сделает интерполяцию
       // unit.renderX/Y остается для плавного движения
-      // Только обновляем если это первый шаг (юнит стоял на месте)
-      if (unit.renderX === 0 || unit.renderY === 0) {
-        unit.renderX = targetPixel.screenX;
-        unit.renderY = targetPixel.screenY;
-      }
       
       log.debug('movement', `Юнит ${unit.id} новая цель: (${targetPixel.screenX}, ${targetPixel.screenY}), интерполяция в render-loop`);
     }

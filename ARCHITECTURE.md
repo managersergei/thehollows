@@ -924,14 +924,50 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
 }
 ```
 
-**Основные функции:**
-- `updateMovement(state, deltaMs)` — главная функция, вызывается из loop.js
-- `generateRandomRoute(startTile, prevTile, occupiedPositions)` — генерация маршрута
-- `findPath(from, to)` — BFS поиск кратчайшего пути
-- `validateRoute(waypoints, occupiedPositions)` — валидация маршрута
-- `setWanderingConfig(config)` — установка конфига из main.js
+ **Основные функции:**
+ - `updateMovement(state, deltaMs)` — главная функция, вызывается из loop.js
+ - `generateRandomRoute(startTile, prevTile, occupiedPositions)` — генерация маршрута
+ - `findPath(from, to)` — BFS поиск кратчайшего пути
+ - `validateRoute(waypoints, occupiedPositions)` — валидация маршрута
+ - `setWanderingConfig(config)` — установка конфига из main.js
 
-### Архитектура рендеринга: два лупа
+ **Жизненный цикл движения юнита:**
+
+ 1. **Спавн (core/unit-factory.js)**
+    - Юнит создаётся с `renderX = tileToScreen(x,y)` (пиксельные координаты)
+    - `movement.isWaiting = true`
+    - `waitTimer = 2000-4000ms` (случайно)
+    - Статус: `WANDERING`
+
+ 2. **Ожидание (systems/movement.js)**
+    - Юнит в статусе `WANDERING`
+    - `waitTimer` уменьшается каждый тик
+    - Анимация: `idle`
+
+ 3. **Генерация маршрута**
+    - `generateRandomRoute()` создаёт 3-6 точек
+    - `validateRoute()` проверяет валидность
+    - `currentPath = route.slice(1)` (исключаем стартовую точку)
+    - Статус меняется на: `MOVING`
+
+ 4. **Движение (systems/movement.js + core/render-loop.js)**
+    - **ВАЖНО:** movement.js устанавливает ТОЛЬКО цель (`targetRenderX`, `targetRenderY`)
+    - movement.js НЕ пишет в `renderX`/`renderY` напрямую!
+    - render-loop.js интерполирует `renderX` → `targetRenderX` со скоростью 80px/сек
+    - Анимация: `walk`, синхронизируется через `updateByDistance()`
+
+ 5. **Достижение цели**
+    - movement.js проверяет: `renderDistX < 3 && renderDistY < 3`
+    - Обновляются только tile координаты (`x`, `y`)
+    - `targetRenderX`/`targetRenderY` очищаются (null)
+    - Переход к следующему шагу пути или возврат в режим ожидания
+
+ **Правило: Никакого телепорта**
+
+ Движение ВСЕГДА проходит через интерполяцию в render-loop.js.
+ Это гарантирует плавную анимацию независимо от состояния юнита.
+
+ ### Архитектура рендеринга: два лупа
 
 В игре работают **два независимых лупа**:
 
