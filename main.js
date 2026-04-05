@@ -33,13 +33,12 @@ async function loadJSON(path) {
 }
 
 async function loadAllJSONData() {
-  const [config, unitsData, events, resourceSpots] = await Promise.all([
-    loadJSON('./data/config.json'),
+  const [unitsData, events, resourceSpots] = await Promise.all([
     loadJSON('./data/units-data.json'),
     loadJSON('./events/events.json'),
     loadJSON('./data/resource-spots.json'),
   ]);
-  return { config, unitsData, events, resourceSpots };
+  return { unitsData, events, resourceSpots };
 }
 
 // ── Загрузка данных из IndexedDB ───────────────────────

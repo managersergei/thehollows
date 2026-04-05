@@ -1,7 +1,7 @@
 // utils/logger.js
 // Централизованное логгирование с уровнями и форматированием.
 // Формат: [тик 342] [система] сообщение
-// Уровень задаётся в data/config.json → log_level
+// Уровень задаётся в config-data.js → IndexedDB → log_level
 
 import { LOG_LEVEL } from './constants.js';
 

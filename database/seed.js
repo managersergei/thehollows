@@ -1,13 +1,14 @@
 // database/seed.js
-// Заполнение базы данных из JSON файлов в IndexedDB.
+// Заполнение базы данных из данных в памяти (config-data.js) в IndexedDB.
 
 import { getDatabase } from './db-connector.js';
 import { log } from '../utils/logger.js';
 import buildingEffectsData from '../data/building-effects.json';
+import { configData } from '../data/config-data.js';
 
 /**
  * Заполнить все таблицы базы данных
- * @param {Object} jsonData - Данные из JSON файлов
+ * @param {Object} jsonData - Данные из JSON файлов (units, events, resources)
  */
 export async function seedDatabase(jsonData) {
   log.info('seed', 'Начало заполнения базы данных...');
@@ -16,7 +17,7 @@ export async function seedDatabase(jsonData) {
   
   // Старые таблицы в одной транзакции
   const oldTx = db.transaction(['config', 'unitClasses', 'resourceSpots', 'gameEvents'], 'readwrite');
-  await seedConfig(oldTx, jsonData.config);
+  await seedConfig(oldTx);
   await seedUnitClasses(oldTx, jsonData.unitsData);
   await seedResourceSpots(oldTx, jsonData.resourceSpots);
   await seedGameEvents(oldTx, jsonData.events);
@@ -29,10 +30,12 @@ export async function seedDatabase(jsonData) {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// CONFIG — загрузка из data/config.json
+// CONFIG — загрузка из config-data.js (единый источник)
 // ═══════════════════════════════════════════════════════════════════
-async function seedConfig(tx, config) {
+async function seedConfig(tx) {
   log.info('seed', 'Заполнение таблицы config...');
+  
+  const config = configData;
   
   if (!config) {
     log.warn('seed', 'config не найден');

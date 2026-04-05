@@ -36,7 +36,7 @@ function assertPositive(obj, path, context) {
 // ── Валидаторы по файлам ───────────────────────────────
 
 export function validateConfig(config) {
-  const ctx = 'config.json';
+  const ctx = 'config-data.js';
   assertPositive(config, 'tick_rate_ms',            ctx);
   assertPositive(config, 'start.units',             ctx);
   assertField   (config, 'start.food',    'number', ctx);
@@ -52,13 +52,13 @@ export function validateConfig(config) {
   assertField   (config, 'happiness.max',  'number', ctx);
 
   if (config.happiness.min >= config.happiness.max) {
-    throw new Error(`[validator] config.json: happiness.min должен быть < max`);
+    throw new Error(`[validator] config-data.js: happiness.min должен быть < max`);
   }
   if (!Array.isArray(config.speed_multipliers) || config.speed_multipliers.length === 0) {
-    throw new Error(`[validator] config.json: speed_multipliers должен быть непустым массивом`);
+    throw new Error(`[validator] config-data.js: speed_multipliers должен быть непустым массивом`);
   }
 
-  log.info('validator', 'config.json — ОК');
+  log.info('validator', 'config-data.js — ОК');
 }
 
 export function validateUnitsData(unitsData) {

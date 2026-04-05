@@ -7,7 +7,7 @@ import { getTileConfig, tileToScreen } from '../core/tile-map.js';
 import { log } from '../utils/logger.js';
 import { randomBetween } from '../utils/math.js';
 
-// Конфиг (загружаем из config.json)
+// Конфиг брождения (загружается из config-data.js → IndexedDB → configRepo)
 let wanderingConfig = null;
 
 // Дефолтные значения если конфиг не загружен
