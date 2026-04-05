@@ -530,32 +530,21 @@ export function updateMovement(state, deltaMs) {
       log.debug('movement', `Юнит ${unit.id} новая цель: (${targetPixel.screenX}, ${targetPixel.screenY}), интерполяция в render-loop`);
     }
     
-    // Проверяем достижение через renderX/Y ( render-loop уже интерполировал! )
-    // Если renderX ≈ targetPixel — render-loop уже дошёл до цели
-    const renderDistX = Math.abs((unit.renderX || 0) - targetPixel.screenX);
-    const renderDistY = Math.abs((unit.renderY || 0) - targetPixel.screenY);
-    
-    // Достигли текущей точки пути (render-loop уже интерполировал)
-    // НЕ телепортируем — render-loop плавно интерполирует до цели
-    if (renderDistX < 3 && renderDistY < 3) {
+    // Проверяем флаг stepComplete от render-loop — это СИНХРОННЫЙ способ!
+    if (mv.stepComplete) {
       // Юнит на месте — обновляем только tile координаты
       unit.x = nextStep.x;
       unit.y = nextStep.y;
-      // НЕ обновляем renderX/Y — render-loop уже интерполировал!
-      // renderX/Y остаётся как есть до следующего шага
       
       mv.pathStep++;
-      
-      // Очищаем цель — movement.js установит новую на следующий шаг
-      mv.targetRenderX = null;
-      mv.targetRenderY = null;
+      mv.stepComplete = false; // Сбрасываем флаг
       
       // Обновляем занятые позиции
       occupiedPositions.delete(`${unit.x},${unit.y}`);
       occupiedPositions.add(`${nextStep.x},${nextStep.y}`);
       
       log.debug('movement', `Юнит ${unit.id} достиг тайла (${nextStep.x},${nextStep.y}), шаг ${mv.pathStep}`);
-      continue;
+      // Продолжаем обрабатывать следующий шаг
     }
     
     // Расстояние для анимации (для справки)

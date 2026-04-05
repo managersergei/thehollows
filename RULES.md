@@ -195,3 +195,10 @@ const data = await buildingsRepo.getAllBuildings();
 - [ ] Что происходит при достижении цели? Не телепортируем?
 - [ ] Состояния юнита: все переходы описаны?
 - [ ] movement.js пишет только в targetRenderX/Y, не в renderX/Y напрямую?
+
+### Чеклист для синхронизации (game loop ↔ render loop)
+- [ ] Описана ли синхронизация между системами?
+- [ ] Есть ли явный флаг/событие для IPC между loops?
+- [ ] Нет ли race conditions (двойные проверки)?
+- [ ] Совпадают ли пороги (threshold) в movement.js и render-loop.js?
+- [ ] Избегаем ли разных source of truth для одного события?

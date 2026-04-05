@@ -967,6 +967,73 @@ function renderUnits(mapOffsetX, mapOffsetY, config) {
  Движение ВСЕГДА проходит через интерполяцию в render-loop.js.
  Это гарантирует плавную анимацию независимо от состояния юнита.
 
+ ### Синхронизация: movement.js ↔ render-loop.js
+
+ **Проблема:** movement.js работает в game loop (1 тик/сек), render-loop в 60 FPS.
+
+ **Решение:** Флаг `stepComplete` для синхронизации между системами.
+
+ **Поля для синхронизации:**
+ ```javascript
+ {
+   movement: {
+     currentPath: [],       // массив точек пути
+     pathStep: 0,          // текущий индекс
+     targetRenderX: null, // цель интерполяции (пиксели)
+     targetRenderY: null,
+     stepComplete: false,   // ФЛАГ синхронизации!
+     // ...
+   }
+ }
+ ```
+
+ **Contract между системами:**
+
+ | movement.js | render-loop.js |
+ |-----------|--------------|
+ | Читает `targetRenderX/Y` | Пишет цель интерполяции |
+ | Читает `stepComplete` | Ставит `stepComplete = true` при достижении |
+ | Очищает цель → `null` | Очищает цель при `dist < 2` |
+ | Увеличивает `pathStep++` | Интерполирует 60 FPS |
+
+ **Алгоритм:**
+
+ 1. movement.js устанавливает цель: `targetRenderX/Y = {x, y}`
+ 2. render-loop.js интерполирует 60 раз/сек
+ 3. При достижении (`dist < 2`):
+    - render-loop ставит `stepComplete = true`
+    - render-loop очищает цель: `targetRenderX/Y = null`
+ 4. movement.js в след. тик видит `stepComplete`:
+    - Обрабатывает следующий шаг пути
+    - Сбрасывает флаг: `stepComplete = false`
+    - Устанавливает новую цель
+
+ **Как НЕЛЬЗЯ делать:**
+
+ ❌ Две системы проверяют одно и то же (race condition):
+ ```javascript
+ // movement.js
+ if (renderDistX < 3 && renderDistY < 3) { ... }
+
+ // render-loop.js  
+ if (dist < 2) { ... } // РАЗНЫЙ порог!
+ ```
+
+ ❌ Одна система пишет в renderX/Y, другая в tile координаты:
+ ```javascript
+ // movement.js
+ unit.x = newTile; // tile координаты
+
+ // render-loop.js
+ unit.renderX = newPixel; // пиксельные — КОНФЛИКТ!
+ ```
+
+ **Проверка синхронизации (чеклист):**
+ - [ ] Описана ли синхронизация между системами?
+ - [ ] Есть ли явный флаг/событие для IPC?
+ - [ ] Нет ли race conditions (двойные проверки)?
+ - [ ] Совпадают ли пороги (threshold)?
+
  ### Архитектура рендеринга: два лупа
 
 В игре работают **два независимых лупа**:

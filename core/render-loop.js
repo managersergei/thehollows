@@ -68,8 +68,12 @@ function updateInterpolation(dt) {
     const dist = Math.sqrt(dx * dx + dy * dy);
     
     // Если уже близко к цели - считаем что достигли
-    // НЕ пишем в renderX/Y — movement.js источник правды
+    // Очищаем цель и ставим флаг — movement.js увидит и обработает след. шаг
     if (dist < 2) {
+      mv.targetRenderX = null;
+      mv.targetRenderY = null;
+      mv.stepComplete = true;
+      log.debug('render-loop', `Юнит ${unit.id} достиг цели, stepComplete=true`);
       continue;
     }
     
